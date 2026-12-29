@@ -23,7 +23,9 @@ struct PanelView: View {
                     .padding(.bottom, 4)
             }
             .scrollIndicators(.automatic)
-            .frame(maxHeight: 520)
+            // A fixed height: the menu bar window sizes itself to its content, and a
+            // scroll view with only a maximum collapses to a sliver there.
+            .frame(height: Self.cardsHeight)
             StatusLine()
             footer
         }
@@ -31,6 +33,12 @@ struct PanelView: View {
         .frame(width: 380)
         .animation(.smooth(duration: 0.25), value: hub.status)
         .onAppear { hub.startPolling() }
+    }
+
+    /// Room for the cards: up to 560 pt, less on short screens so the whole panel fits.
+    static var cardsHeight: CGFloat {
+        let screen = NSScreen.main?.visibleFrame.height ?? 900
+        return min(560, max(260, screen - 360))
     }
 
     private var header: some View {
@@ -267,6 +275,19 @@ struct StatusLine: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
             }
+            Spacer(minLength: 4)
+            if status.isFinished {
+                Button {
+                    hub.dismissStatus()
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+                .help("Hide this message")
+                .accessibilityLabel("Hide this message")
+            }
         }
         .font(.caption)
         .padding(.horizontal, 11)
@@ -282,6 +303,13 @@ struct StatusLine: View {
         case .success: return Color.green.opacity(0.16)
         case .failure: return Color.red.opacity(0.16)
         }
+    }
+}
+extension DeviceHub.Status {
+    /// True once the action has ended, so its message can be closed.
+    var isFinished: Bool {
+        if case .working = self { return false }
+        return true
     }
 }
 #endif
