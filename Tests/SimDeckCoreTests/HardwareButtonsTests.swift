@@ -124,6 +124,9 @@ import Testing
         let expected: [[String]] = tails.map { script + $0 }
         #expect(runner.argumentLists == expected)
         #expect(runner.calls.allSatisfy { $0.executable.path == "/usr/bin/osascript" })
+        // The window is matched by its exact name or "<name> – <OS>", so "iPhone 16" can't pick "iPhone 16 Pro".
+        #expect(HardwareButtonsSupport.iosScriptLines.contains("set matches to (every window whose name is deviceName)"))
+        #expect(HardwareButtonsSupport.iosScriptLines.contains { $0.contains("(deviceName & \" \u{2013} \")") })
         // The device name never ends up inside the script's text.
         #expect(!HardwareButtonsSupport.iosScriptLines.joined().contains("iPhone"))
     }

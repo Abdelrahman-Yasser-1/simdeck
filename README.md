@@ -22,6 +22,8 @@ in your app.
 | Battery and signal | no: the simulator has no battery or radio | yes |
 | Emulator snapshots (save, load, delete) | no: simctl has no snapshots | yes |
 | Shake, which also opens React Native's dev menu (`simdeckctl shake`) | yes | yes (swings the motion sensor; "Open dev menu" presses Menu) |
+| Fingerprint and Face ID: match, wrong finger or face (`simdeckctl biometrics`) | yes (Face ID or Touch ID, plus enroll on/off) | yes (touch the sensor with finger 1–10; enroll once in the emulator's Settings) |
+| Hardware buttons (`simdeckctl button`) | Home, Lock, App switcher, volume, rotate: through the Simulator app's menus, needs Accessibility permission | Home, Back, App switcher, Power, volume, rotate, notifications and quick settings |
 | Design overlay and grid with rulers | yes | yes |
 | `simdeckctl` command line tool | yes | yes |
 

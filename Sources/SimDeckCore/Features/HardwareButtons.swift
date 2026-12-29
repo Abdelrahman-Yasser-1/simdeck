@@ -144,7 +144,9 @@ public enum HardwareButtonsSupport {
     public static let osascript = URL(fileURLWithPath: "/usr/bin/osascript")
 
     /// The script, one line per `-e`. The device name, menu and item arrive as `argv`, so no
-    /// value is ever pasted into the script's text.
+    /// value is ever pasted into the script's text. Simulator titles each window
+    /// "<name> – <OS>" (such as "iPhone 16 Pro – iOS 26.5"), so the name is matched exactly or
+    /// followed by " – ", which keeps "iPhone 16" from matching "iPhone 16 Pro".
     public static let iosScriptLines: [String] = [
         "on run argv",
         "set deviceName to item 1 of argv",
@@ -154,7 +156,7 @@ public enum HardwareButtonsSupport {
         "if not (exists process \"Simulator\") then error \"Simulator isn't open.\" number 1001",
         "tell process \"Simulator\"",
         "set matches to (every window whose name is deviceName)",
-        "if (count of matches) is 0 then set matches to (every window whose name starts with (deviceName & \" \"))",
+        "if (count of matches) is 0 then set matches to (every window whose name starts with (deviceName & \" \u{2013} \"))",
         "if (count of matches) is 0 then error \"No window.\" number 1002",
         "set target to item 1 of matches",
         "set frontmost to true",
