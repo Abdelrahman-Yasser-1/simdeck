@@ -1,0 +1,165 @@
+name: Verify hardware (scratch, never merged)
+
+on:
+  push:
+    branches: [verify/hardware]
+
+permissions:
+  contents: read
+
+jobs:
+  ios:
+    runs-on: macos-26-intel
+    timeout-minutes: 45
+    steps:
+      - name: Xcode and simctl help
+        run: |
+          set +e
+          xcodebuild -version
+          xcrun simctl help
+          for c in io ui spawn notify_post; do echo "===== simctl help $c"; xcrun simctl help $c; echo "exit=$?"; done
+          xcrun simctl list runtimes
+      - name: Create and boot simulators
+        run: |
+          set -x
+          RT=$(xcrun simctl list runtimes -j | python3 -c 'import json,sys; r=[x for x in json.load(sys.stdin)["runtimes"] if x["platform"]=="iOS" and x["isAvailable"]]; print(r[-1]["identifier"])')
+          echo "runtime=$RT"
+          xcrun simctl list devicetypes | grep -E "iPhone (16 Pro|17 Pro|SE)"
+          FACE=$(xcrun simctl create "HW Face" com.apple.CoreSimulator.SimDeviceType.iPhone-16-Pro "$RT")
+          TOUCH=$(xcrun simctl create "HW Touch" com.apple.CoreSimulator.SimDeviceType.iPhone-SE-3rd-generation "$RT")
+          echo "FACE=$FACE" >> $GITHUB_ENV
+          echo "TOUCH=$TOUCH" >> $GITHUB_ENV
+          xcrun simctl boot "$FACE"
+          xcrun simctl boot "$TOUCH"
+          xcrun simctl bootstatus "$FACE" -b
+          xcrun simctl bootstatus "$TOUCH" -b
+          xcrun simctl list devices booted
+      - name: Biometrics through notifyutil
+        run: |
+          set +e
+          for U in "$FACE" "$TOUCH"; do
+            echo "########## $U"
+            xcrun simctl spawn "$U" notifyutil -g com.apple.BiometricKit.enrollmentChanged; echo "get-before exit=$?"
+            xcrun simctl spawn "$U" notifyutil -s com.apple.BiometricKit.enrollmentChanged 1; echo "set1 exit=$?"
+            xcrun simctl spawn "$U" notifyutil -p com.apple.BiometricKit.enrollmentChanged; echo "post exit=$?"
+            xcrun simctl spawn "$U" notifyutil -g com.apple.BiometricKit.enrollmentChanged; echo "get-after-enroll exit=$?"
+            for n in fingerTouch.match fingerTouch.nomatch pearl.match pearl.nomatch; do
+              xcrun simctl spawn "$U" notifyutil -p com.apple.BiometricKit_Sim.$n; echo "post $n exit=$?"
+            done
+            xcrun simctl spawn "$U" notifyutil -s com.apple.BiometricKit.enrollmentChanged 0; echo "set0 exit=$?"
+            xcrun simctl spawn "$U" notifyutil -p com.apple.BiometricKit.enrollmentChanged; echo "post exit=$?"
+            xcrun simctl spawn "$U" notifyutil -g com.apple.BiometricKit.enrollmentChanged; echo "get-after-unenroll exit=$?"
+          done
+          echo "##### bad udid"
+          xcrun simctl spawn 00000000-0000-0000-0000-000000000000 notifyutil -p com.apple.BiometricKit_Sim.pearl.match; echo "bad udid exit=$?"
+      - name: Simulator.app menus through System Events
+        run: |
+          set +e
+          open -a Simulator
+          sleep 25
+          osascript -e 'tell application "System Events" to get name of every window of process "Simulator"'; echo "windows exit=$?"
+          osascript -e 'tell application "System Events" to get name of every menu bar item of menu bar 1 of process "Simulator"'; echo "menubar exit=$?"
+          for m in Device I/O Features; do
+            echo "===== menu $m"
+            osascript -e "tell application \"System Events\" to get name of every menu item of menu 1 of menu bar item \"$m\" of menu bar 1 of process \"Simulator\""; echo "exit=$?"
+          done
+          echo "===== Features submenus"
+          osascript -e 'tell application "System Events" to tell process "Simulator" to get name of every menu item of menu 1 of (every menu item of menu 1 of menu bar item "Features" of menu bar 1 whose name contains "ID")'; echo "exit=$?"
+      - name: Simulator.app Lock, Home, Rotate with argv (window by name)
+        run: |
+          set +e
+          cat > /tmp/press.applescript <<'EOF'
+          on run argv
+            set deviceName to item 1 of argv
+            set menuName to item 2 of argv
+            set itemName to item 3 of argv
+            tell application "Simulator" to activate
+            tell application "System Events"
+              tell process "Simulator"
+                set frontmost to true
+                set matches to (every window whose name starts with deviceName)
+                if (count of matches) is 0 then error "No Simulator window for " & deviceName number 1001
+                perform action "AXRaise" of item 1 of matches
+                delay 0.5
+                click menu item itemName of menu 1 of menu bar item menuName of menu bar 1
+              end tell
+            end tell
+            return "pressed " & itemName
+          end run
+          EOF
+          shot() { xcrun simctl io "$FACE" screenshot /tmp/$1.png >/dev/null 2>&1; sips -Z 260 /tmp/$1.png --out /tmp/$1-s.png >/dev/null; echo "SHOT $1 BEGIN"; base64 -i /tmp/$1-s.png; echo "SHOT $1 END"; }
+          shot before
+          osascript /tmp/press.applescript "HW Face" Device Lock; echo "lock exit=$?"
+          sleep 3; shot locked
+          osascript /tmp/press.applescript "HW Face" Device Home; echo "home exit=$?"
+          sleep 3; shot home1
+          osascript /tmp/press.applescript "HW Face" Device Home; echo "home2 exit=$?"
+          sleep 3; shot home2
+          osascript /tmp/press.applescript "HW Face" Device "Rotate Left"; echo "rotate exit=$?"
+          sleep 3; shot rotated
+          osascript /tmp/press.applescript "HW Face" Device "Rotate Right"; echo "rotate back exit=$?"
+          osascript /tmp/press.applescript "Nope Phone" Device Home; echo "missing window exit=$?"
+          osascript /tmp/press.applescript "HW Face" Device "No Such Item"; echo "missing item exit=$?"
+
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: SDK and emulator
+        run: |
+          SDKM=$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager
+          yes | $SDKM --licenses >/dev/null
+          $SDKM "emulator" "platform-tools" "system-images;android-34;google_apis;x86_64" >/dev/null
+          echo no | $ANDROID_HOME/cmdline-tools/latest/bin/avdmanager create avd -n hw -k "system-images;android-34;google_apis;x86_64" -d pixel_6
+          nohup $ANDROID_HOME/emulator/emulator -avd hw -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot > /tmp/emu.log 2>&1 &
+          $ANDROID_HOME/platform-tools/adb wait-for-device
+          for i in $(seq 1 120); do
+            [ "$($ANDROID_HOME/platform-tools/adb shell getprop sys.boot_completed | tr -d '\r')" = "1" ] && break; sleep 3
+          done
+          $ANDROID_HOME/platform-tools/adb devices -l
+          sleep 20
+      - name: Console help
+        run: |
+          set +e
+          A=$ANDROID_HOME/platform-tools/adb
+          for h in "" finger rotate sensor fold posture; do echo "===== emu help $h"; $A emu help $h; echo "exit=$?"; done
+      - name: Fingerprint
+        run: |
+          set +e
+          A=$ANDROID_HOME/platform-tools/adb
+          for id in 1 2 10; do $A emu finger touch $id; echo "touch $id exit=$?"; $A emu finger remove; echo "remove exit=$?"; done
+          $A emu finger touch 11; echo "touch 11 exit=$?"
+          $A emu finger touch 0; echo "touch 0 exit=$?"
+          $A emu finger touch abc; echo "touch abc exit=$?"
+          $A emu finger bogus; echo "finger bogus exit=$?"
+          $A shell dumpsys fingerprint | head -20
+      - name: Keys and rotate
+        run: |
+          set +e
+          A=$ANDROID_HOME/platform-tools/adb
+          state() { echo "--- $1"; $A shell dumpsys power | grep -E "mWakefulness=" ; $A shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity" | head -2; $A shell dumpsys window | grep -E "mCurrentRotation|mRotation=" | head -2; $A shell cmd media_session volume --stream 3 --get 2>&1 | tail -1; $A shell dumpsys window | grep -E "mCurrentFocus" | head -1; }
+          state start
+          $A shell am start -a android.settings.SETTINGS >/dev/null; sleep 3; state settings-open
+          $A shell input keyevent 4; echo "back exit=$?"; sleep 2; state after-back
+          $A shell am start -a android.settings.SETTINGS >/dev/null; sleep 3
+          $A shell input keyevent 3; echo "home exit=$?"; sleep 2; state after-home
+          $A shell input keyevent 187; echo "recents exit=$?"; sleep 3; state after-recents
+          $A shell input keyevent 3; sleep 2
+          $A shell input keyevent 24; echo "volup exit=$?"; sleep 1; state after-volup
+          $A shell input keyevent 25; echo "voldown exit=$?"; sleep 1; state after-voldown
+          $A shell input keyevent 25; sleep 1; state after-voldown2
+          $A shell input keyevent 26; echo "power exit=$?"; sleep 3; state after-power
+          $A shell input keyevent 26; echo "power2 exit=$?"; sleep 3; state after-power2
+          $A shell input keyevent 82; sleep 1
+          $A emu rotate; echo "rotate exit=$?"; sleep 4; state after-rotate
+          $A emu rotate; echo "rotate2 exit=$?"; sleep 4; state after-rotate2
+          $A emu rotate; $A emu rotate; sleep 3; state after-rotate4
+          $A shell cmd statusbar expand-notifications; echo "expand exit=$?"; sleep 2; state after-expand
+          $A shell cmd statusbar expand-settings; echo "settings exit=$?"; sleep 2; state after-expand-settings
+          $A shell cmd statusbar collapse; echo "collapse exit=$?"; sleep 2; state after-collapse
+          $A -s emulator-9999 shell input keyevent 3; echo "bad serial exit=$?"
