@@ -8,7 +8,7 @@ import SimDeckCore
 public enum CLICommands {
     public static let all: [CLICommandSpec] = [
         devices, screenshot, open, location, appearance, cache, data, sms, clipboard, network, battery,
-        appInfo, snapshot,
+        appInfo, snapshot, shake,
     ]
 
     public static func spec(named name: String) -> CLICommandSpec? {
@@ -272,5 +272,23 @@ public enum CLICommands {
         default:
             throw input.usageError("snapshot needs list, save, load or delete, not \"\(sub)\".")
         }
+    }
+
+    static let shake = CLICommandSpec(
+        name: "shake",
+        usage: ["shake", "shake dev-menu"],
+        summary: "Shake the device, as if it were shaken in your hand.",
+        details: [
+            "iOS does what Simulator's Device > Shake does. Android swings the emulator's motion sensor, then puts it back.",
+            "\"shake dev-menu\" on Android presses the Menu key, which opens React Native's dev menu even when",
+            "the app ignores the motion sensor. On iOS it shakes, since a shake is what opens the menu there.",
+        ]
+    ) { input in
+        try input.requireCount(0...1)
+        guard let word = input.arguments.first else { return CLIShakeAction(devMenu: false) }
+        guard word.lowercased() == "dev-menu" else {
+            throw input.usageError("shake takes nothing or dev-menu, not \"\(word)\".")
+        }
+        return CLIShakeAction(devMenu: true)
     }
 }
