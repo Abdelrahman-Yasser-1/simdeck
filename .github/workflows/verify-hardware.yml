@@ -9,6 +9,7 @@ permissions:
 
 jobs:
   ios:
+    if: ${{ !contains(github.event.head_commit.message, '[android-only]') }}
     runs-on: macos-26-intel
     timeout-minutes: 45
     steps:
@@ -110,6 +111,7 @@ jobs:
           osascript /tmp/press.applescript "HW Face" Device "No Such Item"; echo "missing item exit=$?"
 
   android:
+    if: ${{ !contains(github.event.head_commit.message, '[ios-only]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 50
     steps:
@@ -120,10 +122,14 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - name: SDK and emulator
         run: |
+          export ANDROID_AVD_HOME=$HOME/.android/avd
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> $GITHUB_ENV
           SDKM=$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager
           yes | $SDKM --licenses >/dev/null
           $SDKM "emulator" "platform-tools" "system-images;android-34;google_apis;x86_64" >/dev/null
           echo no | $ANDROID_HOME/cmdline-tools/latest/bin/avdmanager create avd -n hw -k "system-images;android-34;google_apis;x86_64" -d pixel_6
+          $ANDROID_HOME/emulator/emulator -list-avds
           nohup $ANDROID_HOME/emulator/emulator -avd hw -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot > /tmp/emu.log 2>&1 &
           sleep 30; echo "----- emulator log so far"; cat /tmp/emu.log; ls -la /dev/kvm; $ANDROID_HOME/emulator/emulator -accel-check
           timeout 600 $ANDROID_HOME/platform-tools/adb wait-for-device || { echo "----- never came up"; cat /tmp/emu.log; exit 1; }
