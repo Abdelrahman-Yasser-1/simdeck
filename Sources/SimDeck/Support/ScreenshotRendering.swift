@@ -153,6 +153,8 @@ enum ScreenshotRendering {
     /// accent colour as in the open menu bar window. `NSApp.activate()` is only a request
     /// that a background process doesn't get, so the older call that forces it is used
     /// too, through a protocol so it doesn't warn about deprecation.
+    private static var triedSystemEvents = false
+
     private static func activateRenderProcess() {
         guard !NSApp.isActive else { return }
         if NSApp.activationPolicy() != .regular {
@@ -161,6 +163,23 @@ enum ScreenshotRendering {
         NSApp.activate()
         if !NSApp.isActive {
             unsafeBitCast(NSApp as AnyObject, to: RenderLegacyActivation.self).activate(ignoringOtherApps: true)
+            settle()
+        }
+        if !NSApp.isActive && !triedSystemEvents {
+            triedSystemEvents = true
+            // Last try: ask System Events to bring this process to the front.
+            let pid = ProcessInfo.processInfo.processIdentifier
+            let script = "tell application \"System Events\" to set frontmost of (first process whose unix id is \(pid)) to true"
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
+            process.arguments = ["-e", script]
+            if (try? process.run()) != nil {
+                let deadline = Date().addingTimeInterval(10)
+                while process.isRunning && Date() < deadline {
+                    RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+                }
+                if process.isRunning { process.terminate() }
+            }
         }
         settle()
     }
