@@ -126,9 +126,6 @@ enum ScreenshotRendering {
         window.makeFirstResponder(nil)
         settle()
         settle()
-        if !NSApp.isActive {
-            print("SimDeck render: \(url.lastPathComponent) was captured while SimDeck wasn't the active app")
-        }
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
         process.arguments = ["-x", "-o", "-l", String(window.windowNumber), url.path]
@@ -149,38 +146,12 @@ enum ScreenshotRendering {
         return process.terminationStatus == 0 && FileManager.default.fileExists(atPath: url.path)
     }
 
-    /// Asks to make the test process the active app, so prominent buttons draw in the
-    /// accent colour as in the open menu bar window. `NSApp.activate()` is only a request
-    /// that a background process doesn't get, so the older call that forces it is used
-    /// too, through a protocol so it doesn't warn about deprecation.
-    private static var triedSystemEvents = false
-
+    /// Asks to make the test process the active app. On a CI runner macOS doesn't grant
+    /// that to a background process, so prominent buttons render grey there instead of in
+    /// the accent colour they have in the open menu bar window.
     private static func activateRenderProcess() {
         guard !NSApp.isActive else { return }
-        if NSApp.activationPolicy() != .regular {
-            NSApp.setActivationPolicy(.regular)
-        }
         NSApp.activate()
-        if !NSApp.isActive {
-            unsafeBitCast(NSApp as AnyObject, to: RenderLegacyActivation.self).activate(ignoringOtherApps: true)
-            settle()
-        }
-        if !NSApp.isActive && !triedSystemEvents {
-            triedSystemEvents = true
-            // Last try: ask System Events to bring this process to the front.
-            let pid = ProcessInfo.processInfo.processIdentifier
-            let script = "tell application \"System Events\" to set frontmost of (first process whose unix id is \(pid)) to true"
-            let process = Process()
-            process.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
-            process.arguments = ["-e", script]
-            if (try? process.run()) != nil {
-                let deadline = Date().addingTimeInterval(10)
-                while process.isRunning && Date() < deadline {
-                    RunLoop.current.run(until: Date().addingTimeInterval(0.1))
-                }
-                if process.isRunning { process.terminate() }
-            }
-        }
         settle()
     }
 
@@ -189,12 +160,6 @@ enum ScreenshotRendering {
             RunLoop.current.run(until: Date().addingTimeInterval(0.1))
         }
     }
-}
-
-/// The pre-macOS 14 activation call, declared here so calling it doesn't warn.
-@objc private protocol RenderLegacyActivation {
-    @objc(activateIgnoringOtherApps:)
-    func activate(ignoringOtherApps flag: Bool)
 }
 
 /// A borderless window that draws its controls as active. The test process can't
