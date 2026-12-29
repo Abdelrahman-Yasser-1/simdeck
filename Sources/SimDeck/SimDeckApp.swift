@@ -21,7 +21,7 @@ struct SimDeckApp: App {
             PanelView()
                 .environment(hub)
         } label: {
-            Image(systemName: "iphone.gen3.radiowaves.left.and.right")
+            Image(nsImage: BrandMark.menuBarImage)
         }
         .menuBarExtraStyle(.window)
 
