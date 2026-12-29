@@ -1,0 +1,132 @@
+#if os(macOS)
+import Foundation
+import Observation
+import SimDeckCore
+
+/// The app's state: which devices are running, which one is picked, and the
+/// result of the last action. Feature sections call `perform` to run actions.
+@MainActor
+@Observable
+final class DeviceHub {
+    enum Status: Equatable {
+        case working(String)
+        case success(String)
+        case failure(String)
+    }
+
+    private(set) var devices: [Device] = []
+    private(set) var problems: [DevicePlatform: String] = [:]
+    private(set) var status: Status?
+    private(set) var isBusy = false
+    private(set) var xcrunURL: URL?
+    private(set) var adbURL: URL?
+
+    var selectedDeviceID: String? {
+        didSet { AppSettings.defaults.set(selectedDeviceID, forKey: SettingsKey.selectedDeviceID) }
+    }
+
+    var targetApp: TargetApp {
+        TargetApp(
+            iosBundleID: AppSettings.defaults.string(forKey: SettingsKey.iosBundleID) ?? "",
+            androidPackage: AppSettings.defaults.string(forKey: SettingsKey.androidPackage) ?? "")
+    }
+
+    let runner: any CommandRunner = ProcessCommandRunner()
+    private(set) var ios: IOSSimulatorController?
+    private(set) var android: AndroidEmulatorController?
+    private var pollTask: Task<Void, Never>?
+
+    init() {
+        selectedDeviceID = AppSettings.defaults.string(forKey: SettingsKey.selectedDeviceID)
+        reloadTools()
+    }
+
+    var selectedDevice: Device? {
+        devices.first { $0.id == selectedDeviceID }
+    }
+
+    func controller(for platform: DevicePlatform) -> (any DeviceController)? {
+        switch platform {
+        case .ios: return ios
+        case .android: return android
+        }
+    }
+
+    /// Finds xcrun and adb again, using any paths set in Settings.
+    func reloadTools() {
+        let locator = ToolLocator()
+        let newXcrun = locator.locateXcrun(override: AppSettings.defaults.string(forKey: SettingsKey.xcrunPath))
+        let newAdb = locator.locateAdb(override: AppSettings.defaults.string(forKey: SettingsKey.adbPath))
+        if newXcrun != xcrunURL || ios == nil {
+            xcrunURL = newXcrun
+            ios = newXcrun.map { IOSSimulatorController(runner: runner, xcrun: $0) }
+        }
+        if newAdb != adbURL || android == nil {
+            adbURL = newAdb
+            android = newAdb.map { AndroidEmulatorController(runner: runner, adb: $0) }
+        }
+    }
+
+    /// Refreshes the device list every few seconds.
+    func startPolling() {
+        guard pollTask == nil else { return }
+        pollTask = Task { [weak self] in
+            while !Task.isCancelled {
+                await self?.refresh()
+                try? await Task.sleep(nanoseconds: 3_000_000_000)
+            }
+        }
+    }
+
+    func stopPolling() {
+        pollTask?.cancel()
+        pollTask = nil
+    }
+
+    func refresh() async {
+        reloadTools()
+        var controllers: [any DeviceController] = []
+        var missing: [DevicePlatform: String] = [:]
+        if let ios { controllers.append(ios) } else {
+            missing[.ios] = "Xcode's command line tools weren't found. Install Xcode, or set the xcrun path in Settings."
+        }
+        if let android { controllers.append(android) } else {
+            missing[.android] = "adb wasn't found. Install Android Studio's platform tools, or set the adb path in Settings."
+        }
+        let scan = await DeviceScanner.scan(controllers)
+        devices = scan.devices
+        problems = scan.problems.merging(missing) { current, _ in current }
+        if selectedDevice == nil {
+            selectedDeviceID = devices.first?.id
+        }
+    }
+
+    /// Runs an action on the picked device and shows its result.
+    /// Return a short message to show on success, or nil for "Done".
+    func perform(
+        _ label: String,
+        _ work: @escaping @MainActor (Device, any DeviceController) async throws -> String?
+    ) {
+        guard let device = selectedDevice, let controller = controller(for: device.platform) else {
+            status = .failure("Pick a running simulator or emulator first.")
+            return
+        }
+        isBusy = true
+        status = .working(label)
+        Task {
+            do {
+                let message = try await work(device, controller)
+                status = .success(message ?? "Done")
+            } catch {
+                status = .failure(error.localizedDescription)
+            }
+            isBusy = false
+        }
+    }
+
+    /// Shows a message without running anything, such as a validation error.
+    func show(_ status: Status?) {
+        self.status = status
+    }
+}
+#endif
