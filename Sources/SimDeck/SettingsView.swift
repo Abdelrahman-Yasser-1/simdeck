@@ -8,6 +8,8 @@ struct SettingsView: View {
     @AppStorage(SettingsKey.xcrunPath) private var xcrunPath = ""
     @AppStorage(SettingsKey.adbPath) private var adbPath = ""
     @AppStorage(SettingsKey.saveFolder) private var saveFolder = ""
+    @AppStorage(SettingsKey.showInMenuBar) private var showInMenuBar = true
+    @AppStorage(SettingsKey.showInDock) private var showInDock = true
 
     var body: some View {
         Form {
@@ -16,12 +18,27 @@ struct SettingsView: View {
                     SimDeckAppGlyph(size: 40)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("SimDeck").font(.title3.weight(.semibold))
-                        Text("iOS simulators and Android emulators, from the menu bar.")
+                        Text("Tools for iOS simulators and Android emulators.")
                             .font(.callout)
                             .foregroundStyle(.secondary)
                     }
                 }
                 .padding(.vertical, 4)
+            }
+            Section {
+                Toggle("Show in menu bar", isOn: Binding(
+                    get: { showInMenuBar },
+                    set: { AppVisibility.setShowInMenuBar($0) }))
+                Toggle("Show in Dock", isOn: Binding(
+                    get: { showInDock },
+                    set: { AppVisibility.setShowInDock($0) }))
+            } header: {
+                SettingsHeader(title: "Where SimDeck shows", systemImage: "macwindow", color: .purple)
+            } footer: {
+                Text("One of the two always stays on, so you can always get back to SimDeck. Without the Dock icon, open the SimDeck window from the menu bar icon.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             Section {
                 TextField("xcrun path (leave empty to find it)", text: $xcrunPath)

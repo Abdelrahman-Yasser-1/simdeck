@@ -22,6 +22,37 @@ enum FeatureGroup: String, CaseIterable, Identifiable {
     }
 }
 
+/// Where a device's own window keeps its picked group. The main window and the menu bar
+/// panel share one pick, saved in settings; a device window passes its own binding here so
+/// its tabs don't move the other windows' tabs.
+private struct FeatureGroupSelectionKey: EnvironmentKey {
+    static var defaultValue: Binding<FeatureGroup>? { nil }
+}
+
+extension EnvironmentValues {
+    var featureGroupSelection: Binding<FeatureGroup>? {
+        get { self[FeatureGroupSelectionKey.self] }
+        set { self[FeatureGroupSelectionKey.self] = newValue }
+    }
+}
+
+/// The picked group: the window's own when it passes one, otherwise the saved one.
+private struct FeatureGroupPick: DynamicProperty {
+    @AppStorage("selectedFeatureGroup") private var stored: FeatureGroup = .capture
+    @Environment(\.featureGroupSelection) private var windowPick
+
+    var value: FeatureGroup {
+        get { windowPick?.wrappedValue ?? stored }
+        nonmutating set {
+            if let windowPick {
+                windowPick.wrappedValue = newValue
+            } else {
+                stored = newValue
+            }
+        }
+    }
+}
+
 /// The tab bar and every feature's card, grouped. Used for the full-length renders;
 /// the panel puts the tab bar above a scroll view of `FeatureCards`.
 struct FeatureSections: View {
@@ -34,12 +65,13 @@ struct FeatureSections: View {
 }
 
 /// Every card of the picked group. Each section lives in its own file under `Sections/`.
+/// One column in the 380 pt panel; two or three side by side in a wide window.
 struct FeatureCards: View {
-    @AppStorage("selectedFeatureGroup") private var group: FeatureGroup = .capture
+    private var pick = FeatureGroupPick()
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            switch group {
+        CardColumnsLayout {
+            switch pick.value {
             case .capture:
                 ScreenshotSection()
                 FramedScreenshotSection()
@@ -80,8 +112,10 @@ struct FeatureCards: View {
 /// A capsule tab bar with a symbol over a label per group, so five or more groups fit
 /// the 380 pt panel. On macOS 26 the selection is a glass lens that morphs from tab to tab.
 struct FeatureTabBar: View {
-    @AppStorage("selectedFeatureGroup") private var group: FeatureGroup = .capture
+    private var pick = FeatureGroupPick()
     @Namespace private var selectionSpace
+
+    private var group: FeatureGroup { pick.value }
 
     /// The height of each tab and of the highlight behind it.
     private let tabHeight: CGFloat = 36
@@ -104,7 +138,7 @@ struct FeatureTabBar: View {
     private func tab(_ item: FeatureGroup) -> some View {
         let isSelected = group == item
         return Button {
-            withAnimation(.smooth(duration: 0.3)) { group = item }
+            withAnimation(.smooth(duration: 0.3)) { pick.value = item }
         } label: {
             VStack(spacing: 2) {
                 Image(systemName: item.systemImage)
@@ -161,6 +195,67 @@ struct FeatureTabBar: View {
                 }
             }
         }
+    }
+}
+
+/// Lays cards out in as many columns as fit: one in the 380 pt panel, two or three in a
+/// wide window. Each card goes to the column that is shortest so far, so cards of
+/// different heights leave no gaps. In one column it stacks like a leading VStack.
+struct CardColumnsLayout: Layout {
+    var minColumnWidth: CGFloat = 330
+    var maxColumns = 3
+    var spacing: CGFloat = 10
+
+    func columnCount(for width: CGFloat) -> Int {
+        guard width.isFinite, width > 0 else { return 1 }
+        let fitting = Int((width + spacing) / (minColumnWidth + spacing))
+        return min(max(fitting, 1), maxColumns)
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = usableWidth(proposal)
+        return CGSize(width: width, height: arrange(width: width, subviews: subviews).height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let layout = arrange(width: bounds.width, subviews: subviews)
+        for (index, subview) in subviews.enumerated() {
+            let frame = layout.frames[index]
+            subview.place(
+                at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY),
+                anchor: .topLeading,
+                proposal: ProposedViewSize(width: layout.columnWidth, height: frame.height))
+        }
+    }
+
+    private func usableWidth(_ proposal: ProposedViewSize) -> CGFloat {
+        if let width = proposal.width, width.isFinite, width > 0 { return width }
+        return minColumnWidth
+    }
+
+    private func arrange(width: CGFloat, subviews: Subviews) -> (frames: [CGRect], height: CGFloat, columnWidth: CGFloat) {
+        let columns = columnCount(for: width)
+        let columnWidth = max(1, (width - spacing * CGFloat(columns - 1)) / CGFloat(columns))
+        // The bottom edge of each column; -spacing means "nothing there yet".
+        var bottoms = [CGFloat](repeating: -spacing, count: columns)
+        var frames: [CGRect] = []
+        for subview in subviews {
+            let size = subview.sizeThatFits(ProposedViewSize(width: columnWidth, height: nil))
+            // A card with nothing to show takes no room and no spacing.
+            guard size.height > 0 else {
+                frames.append(CGRect(x: 0, y: 0, width: columnWidth, height: 0))
+                continue
+            }
+            var column = 0
+            for candidate in bottoms.indices where bottoms[candidate] < bottoms[column] {
+                column = candidate
+            }
+            let x = CGFloat(column) * (columnWidth + spacing)
+            let y = bottoms[column] + spacing
+            frames.append(CGRect(x: x, y: y, width: min(size.width, columnWidth), height: size.height))
+            bottoms[column] = y + size.height
+        }
+        return (frames, max(0, bottoms.max() ?? 0), columnWidth)
     }
 }
 
