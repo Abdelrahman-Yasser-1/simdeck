@@ -166,6 +166,7 @@ struct DeepLinksSection: View {
                 throw CommandError.unsupported("This device can't open links.")
             }
             try await opener.openDeepLink(url, on: device, package: device.platform == .android ? package : nil)
+            AppSettings.defaults.set(url, forKey: ShortcutsDefaultsKey.lastDeepLink) // for the resend shortcut
             return "Opened \(url)"
         }
     }
