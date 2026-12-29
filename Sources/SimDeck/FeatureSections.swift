@@ -7,6 +7,7 @@ enum FeatureGroup: String, CaseIterable, Identifiable {
     case app = "App"
     case device = "Device"
     case design = "Design"
+    case hardware = "Hardware"
 
     var id: String { rawValue }
 
@@ -16,6 +17,7 @@ enum FeatureGroup: String, CaseIterable, Identifiable {
         case .app: return "app.badge"
         case .device: return "iphone"
         case .design: return "ruler"
+        case .hardware: return "hand.tap"
         }
     }
 }
@@ -65,16 +67,22 @@ struct FeatureCards: View {
                 DesignOverlaySection()
                 GridRulerSection()
                 ShortcutsSection()
+            case .hardware:
+                // Physical things done to the device: shake, buttons, fingerprint and Face ID.
+                ShakeSection()
             }
         }
     }
 }
 
-/// A capsule tab bar with a symbol and a label per group. On macOS 26 the
-/// selection is a glass lens that morphs from tab to tab.
+/// A capsule tab bar with a symbol over a label per group, so five or more groups fit
+/// the 380 pt panel. On macOS 26 the selection is a glass lens that morphs from tab to tab.
 struct FeatureTabBar: View {
     @AppStorage("selectedFeatureGroup") private var group: FeatureGroup = .capture
     @Namespace private var selectionSpace
+
+    /// The height of each tab and of the highlight behind it.
+    private let tabHeight: CGFloat = 36
 
     var body: some View {
         ZStack {
@@ -96,17 +104,20 @@ struct FeatureTabBar: View {
         return Button {
             withAnimation(.smooth(duration: 0.3)) { group = item }
         } label: {
-            HStack(spacing: 5) {
+            VStack(spacing: 2) {
                 Image(systemName: item.systemImage)
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(isSelected ? Color.accentColor : Color.secondary)
+                    .frame(height: 14)
                 Text(item.rawValue)
-                    .font(.system(size: 12, weight: isSelected ? .semibold : .medium))
+                    .font(.system(size: 10.5, weight: isSelected ? .semibold : .medium))
                     .foregroundStyle(isSelected ? Color.primary : Color.secondary)
                     .lineLimit(1)
+                    .minimumScaleFactor(0.8)
             }
+            .padding(.horizontal, 2)
             .frame(maxWidth: .infinity)
-            .frame(height: 26)
+            .frame(height: tabHeight)
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
@@ -128,7 +139,7 @@ struct FeatureTabBar: View {
                             }
                         }
                         .frame(maxWidth: .infinity)
-                        .frame(height: 26)
+                        .frame(height: tabHeight)
                     }
                 }
             }
@@ -144,7 +155,7 @@ struct FeatureTabBar: View {
                         }
                     }
                     .frame(maxWidth: .infinity)
-                    .frame(height: 26)
+                    .frame(height: tabHeight)
                 }
             }
         }

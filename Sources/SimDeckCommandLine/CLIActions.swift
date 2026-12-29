@@ -426,3 +426,19 @@ public struct CLISnapshotDeleteAction: CLIAction, Equatable {
         return CLIOutput(text: "Deleted the snapshot \"\(name)\" on \(device.name).", deviceID: device.id)
     }
 }
+
+// MARK: - Shake
+
+public struct CLIShakeAction: CLIAction, Equatable {
+    /// true: open React Native's dev menu (Android presses Menu, iOS shakes).
+    public var devMenu: Bool
+    public init(devMenu: Bool) { self.devMenu = devMenu }
+
+    public func run(_ context: CLIContext) async throws -> CLIOutput {
+        let (device, controller) = try await context.resolve((any ShakeCapable).self) {
+            "\($0.name) can't be shaken."
+        }
+        let message = devMenu ? try await controller.openDevMenu(device) : try await controller.shake(device)
+        return CLIOutput(text: message.hasSuffix(".") ? message : message + ".", deviceID: device.id)
+    }
+}

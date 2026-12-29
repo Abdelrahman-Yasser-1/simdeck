@@ -21,6 +21,7 @@ in your app.
 | Network speed and offline | no: the simulator uses your Mac's network | yes |
 | Battery and signal | no: the simulator has no battery or radio | yes |
 | Emulator snapshots (save, load, delete) | no: simctl has no snapshots | yes |
+| Shake, which also opens React Native's dev menu (`simdeckctl shake`) | yes | yes (swings the motion sensor; "Open dev menu" presses Menu) |
 | Design overlay and grid with rulers | yes | yes |
 | `simdeckctl` command line tool | yes | yes |
 

@@ -56,6 +56,10 @@ enum SectionPalette {
         case "Design overlay": return .purple
         case "Grid and ruler": return .pink
         case "Keyboard shortcuts": return .gray
+        // Hardware
+        case "Shake": return .orange
+        case "Hardware buttons": return .blue
+        case "Fingerprint and Face ID": return .green
         default: return .accentColor
         }
     }
