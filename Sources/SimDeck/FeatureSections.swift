@@ -158,9 +158,10 @@ private struct GlassSelectionLens: View {
     var body: some View {
         #if compiler(>=6.2)
         if #available(macOS 26.0, *) {
+            // A light fill on top of the glass keeps the pick visible in dark mode too.
             Capsule()
-                .fill(Color.clear)
-                .glassEffect(.regular.tint(Color.accentColor.opacity(0.32)).interactive(), in: Capsule())
+                .fill(Color.primary.opacity(0.08))
+                .glassEffect(.regular.tint(Color.accentColor.opacity(0.25)).interactive(), in: Capsule())
                 .glassEffectID("selection", in: namespace)
         } else {
             Capsule().fill(Color.accentColor.opacity(0.16))

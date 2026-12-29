@@ -33,10 +33,30 @@ Rules:
   `UnavailableNote` that says why instead of hiding or faking it.
 - Errors reach the user through `CommandError` in plain words.
 
+## Look (Liquid Glass)
+
+The panel uses Apple's Liquid Glass on macOS 26 and falls back to materials on
+macOS 14 and 15. Sections don't check versions themselves; they use the helpers in
+`Support/GlassStyle.swift`:
+
+- `SectionCard` (glass card with a coloured icon tile; tile colours are in `SectionPalette`)
+- `.simDeckCard()`, `.simDeckGlass(in:tint:interactive:)` for other glass surfaces
+- `.simDeckProminentButton()` for a card's main action, `.simDeckButtonStyle()` for secondary ones
+- `SimDeckGlassGroup` (a `GlassEffectContainer` on macOS 26)
+
+Glass code sits behind `#if compiler(>=6.2)` and `if #available(macOS 26.0, *)`, so the
+package still builds with older Xcodes and runs on macOS 14. The panel paints no window
+background of its own, so the menu bar window's system material shows through.
+
 ## CI
 
 - Linux: builds everything and runs the engine tests in `swift:6.1-noble`.
-- macOS (pull requests only): builds the app in release mode and runs the tests.
+- macOS (pull requests only): on a macOS 26 runner with Xcode 26, builds the app in
+  release mode and runs the tests.
+- Screenshots: pushing a `shots/<name>` branch renders the panel on macOS 26 with sample
+  devices, in light and dark, and force-pushes the PNGs to `screenshots-output-shots-<name>`
+  (also uploaded as an artifact). The renderer puts the panel in a stand-in window over a
+  gradient "desktop" and captures it with `screencapture`, so glass renders as on a Mac.
 
 ## Shipping
 

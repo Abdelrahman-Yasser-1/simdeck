@@ -119,12 +119,11 @@ enum ScreenshotRendering {
         let screen = NSScreen.main?.frame ?? NSRect(x: 0, y: 0, width: 1920, height: 1080)
         window.setFrameTopLeftPoint(NSPoint(x: screen.minX + 40, y: screen.maxY - 40))
         window.level = .floating
-        if NSApp.activationPolicy() == .prohibited {
-            NSApp.setActivationPolicy(.accessory)
-        }
-        NSApp.activate()
+        activateRenderProcess()
         window.makeKeyAndOrderFront(nil)
         window.orderFrontRegardless()
+        // No text field should show a caret in a screenshot.
+        window.makeFirstResponder(nil)
         settle()
         settle()
         if !NSApp.isActive {
@@ -150,11 +149,33 @@ enum ScreenshotRendering {
         return process.terminationStatus == 0 && FileManager.default.fileExists(atPath: url.path)
     }
 
+    /// Asks to make the test process the active app, so prominent buttons draw in the
+    /// accent colour as in the open menu bar window. `NSApp.activate()` is only a request
+    /// that a background process doesn't get, so the older call that forces it is used
+    /// too, through a protocol so it doesn't warn about deprecation.
+    private static func activateRenderProcess() {
+        guard !NSApp.isActive else { return }
+        if NSApp.activationPolicy() != .regular {
+            NSApp.setActivationPolicy(.regular)
+        }
+        NSApp.activate()
+        if !NSApp.isActive {
+            unsafeBitCast(NSApp as AnyObject, to: RenderLegacyActivation.self).activate(ignoringOtherApps: true)
+        }
+        settle()
+    }
+
     private static func settle() {
         for _ in 0..<5 {
             RunLoop.current.run(until: Date().addingTimeInterval(0.1))
         }
     }
+}
+
+/// The pre-macOS 14 activation call, declared here so calling it doesn't warn.
+@objc private protocol RenderLegacyActivation {
+    @objc(activateIgnoringOtherApps:)
+    func activate(ignoringOtherApps flag: Bool)
 }
 
 /// A borderless window that draws its controls as active. The test process can't
