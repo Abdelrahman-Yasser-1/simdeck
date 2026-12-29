@@ -165,7 +165,6 @@ jobs:
           done
           echo "booted=$BOOTED"; tail -20 /tmp/emu.log
           adb devices -l
-          emulator -version | head -2
       - name: Sensor console
         run: |
           set +e
