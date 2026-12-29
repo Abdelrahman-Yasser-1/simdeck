@@ -53,7 +53,7 @@ jobs:
               if not (exists process "Simulator") then error "Simulator isn't open." number 1001
               tell process "Simulator"
                 set matches to (every window whose name is deviceName)
-                if (count of matches) is 0 then set matches to (every window whose name starts with (deviceName & " "))
+                if (count of matches) is 0 then set matches to (every window whose name starts with (deviceName & " – "))
                 if (count of matches) is 0 then error "No window." number 1002
                 set target to item 1 of matches
                 set frontmost to true
@@ -72,17 +72,17 @@ jobs:
           shot() { for d in FACE TOUCH; do U=${!d}; xcrun simctl io "$U" screenshot /tmp/$1-$d.png >/dev/null 2>&1; sips -Z 200 /tmp/$1-$d.png --out /tmp/$1-$d-s.png >/dev/null; echo "SHOT $1-$d BEGIN"; base64 -i /tmp/$1-$d-s.png; echo "SHOT $1-$d END"; done; }
           vol() { xcrun simctl spawn "$1" notifyutil -g com.apple.springboard.volume 2>&1; }
           shot start
-          osascript /tmp/press.applescript "HW Face" Device "Rotate Left"; echo "rotate face exit=$?"; sleep 4; shot rotface
-          osascript /tmp/press.applescript "HW Face" Device "Rotate Right"; echo "rotate back exit=$?"
-          osascript /tmp/press.applescript "HW Touch" Device "Rotate Right"; echo "rotate touch exit=$?"; sleep 4; shot rottouch
-          osascript /tmp/press.applescript "HW Touch" Device "Rotate Left"; echo "rotate back exit=$?"
-          osascript /tmp/press.applescript "HW Face" Device Home; echo "home face exit=$?"; sleep 4; shot homeface
-          osascript /tmp/press.applescript "HW Touch" Device Lock; echo "lock touch exit=$?"; sleep 4; shot locktouch
-          osascript /tmp/press.applescript "HW Face" Device "App Switcher"; echo "switcher face exit=$?"; sleep 4; shot switcherface
-          osascript /tmp/press.applescript "HW Face" Device Home; sleep 2
-          osascript /tmp/press.applescript "HW Face" "I/O" "Increase Volume"; echo "volup face exit=$?"; sleep 2; shot volup
-          osascript /tmp/press.applescript "HW Face" "I/O" "Decrease Volume"; echo "voldown face exit=$?"
-          osascript /tmp/press.applescript "HW Face" Device Lock; echo "lock face exit=$?"; sleep 4; shot lockface
+          osascript /tmp/press.applescript "HW Face" Device Home; sleep 3
+          xcrun simctl openurl "$FACE" https://example.com; sleep 10; shot safari
+          osascript /tmp/press.applescript "HW Face" Device "Rotate Left"; echo "rotate face exit=$?"; sleep 10; shot rotface
+          osascript /tmp/press.applescript "HW Face" Device "Rotate Right"; echo "rotate back exit=$?"; sleep 10; shot rotback
+          osascript /tmp/press.applescript "HW Face" "I/O" "Increase Volume"; echo "volup face exit=$?"; sleep 1; shot volup
+          sleep 4
+          osascript /tmp/press.applescript "HW Face" "I/O" "Decrease Volume"; echo "voldown face exit=$?"; sleep 1; shot voldown
+          sleep 4
+          osascript /tmp/press.applescript "HW Face" Device "App Switcher"; echo "switcher face exit=$?"; sleep 10; shot switcherface
+          osascript /tmp/press.applescript "HW Face" Device Home; echo "home face exit=$?"; sleep 10; shot homeface
+          osascript /tmp/press.applescript "HW Face" Device Lock; echo "lock face exit=$?"; sleep 10; shot lockface
           osascript /tmp/press.applescript "HW" Device Home; echo "prefix-only exit=$?"
   android:
     if: ${{ !contains(github.event.head_commit.message, '[ios-only]') }}
