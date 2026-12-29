@@ -73,7 +73,7 @@ enum ScreenshotRendering {
     /// look the way the window server draws them. Otherwise, or if that capture fails,
     /// the view is drawn off screen, which leaves glass and materials out.
     static func render<V: View>(_ view: V, appearance: NSAppearance.Name, to url: URL) throws -> URL {
-        let hosting = NSHostingView(rootView: RenderBackdrop { view })
+        let hosting = NSHostingView(rootView: RenderBackdrop { view }.environment(\.controlActiveState, .key))
         hosting.appearance = NSAppearance(named: appearance)
         let window = RenderWindow(
             contentRect: NSRect(x: 0, y: 0, width: 380, height: 600),
@@ -127,8 +127,8 @@ enum ScreenshotRendering {
         window.orderFrontRegardless()
         settle()
         settle()
-        if !window.isKeyWindow {
-            print("SimDeck render: \(url.lastPathComponent) was captured while not the key window")
+        if !NSApp.isActive {
+            print("SimDeck render: \(url.lastPathComponent) was captured while SimDeck wasn't the active app")
         }
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
@@ -157,10 +157,14 @@ enum ScreenshotRendering {
     }
 }
 
-/// A borderless window that can still become key, so controls draw as active.
+/// A borderless window that draws its controls as active. The test process can't
+/// make itself the active app on a CI runner, so the window also reports itself as
+/// key and main; otherwise glass buttons draw dimmed, as in a background window.
 final class RenderWindow: NSWindow {
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { true }
+    override var isKeyWindow: Bool { true }
+    override var isMainWindow: Bool { true }
 }
 
 /// A stand-in for the desktop and the menu bar window behind the panel in renders:
