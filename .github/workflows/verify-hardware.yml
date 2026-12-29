@@ -35,81 +35,56 @@ jobs:
           xcrun simctl bootstatus "$FACE" -b
           xcrun simctl bootstatus "$TOUCH" -b
           xcrun simctl list devices booted
-      - name: Biometrics through notifyutil
-        run: |
-          set +e
-          for U in "$FACE" "$TOUCH"; do
-            echo "########## $U"
-            xcrun simctl spawn "$U" notifyutil -g com.apple.BiometricKit.enrollmentChanged; echo "get-before exit=$?"
-            xcrun simctl spawn "$U" notifyutil -s com.apple.BiometricKit.enrollmentChanged 1; echo "set1 exit=$?"
-            xcrun simctl spawn "$U" notifyutil -p com.apple.BiometricKit.enrollmentChanged; echo "post exit=$?"
-            xcrun simctl spawn "$U" notifyutil -g com.apple.BiometricKit.enrollmentChanged; echo "get-after-enroll exit=$?"
-            for n in fingerTouch.match fingerTouch.nomatch pearl.match pearl.nomatch; do
-              xcrun simctl spawn "$U" notifyutil -p com.apple.BiometricKit_Sim.$n; echo "post $n exit=$?"
-            done
-            xcrun simctl spawn "$U" notifyutil -s com.apple.BiometricKit.enrollmentChanged 0; echo "set0 exit=$?"
-            xcrun simctl spawn "$U" notifyutil -p com.apple.BiometricKit.enrollmentChanged; echo "post exit=$?"
-            xcrun simctl spawn "$U" notifyutil -g com.apple.BiometricKit.enrollmentChanged; echo "get-after-unenroll exit=$?"
-          done
-          echo "##### bad udid"
-          xcrun simctl spawn 00000000-0000-0000-0000-000000000000 notifyutil -p com.apple.BiometricKit_Sim.pearl.match; echo "bad udid exit=$?"
-      - name: Simulator.app menus through System Events
-        timeout-minutes: 6
+      - name: Simulator.app menu presses go to the named window
+        timeout-minutes: 20
         continue-on-error: true
         run: |
           set +e
-          osascript() { perl -e 'alarm shift; exec @ARGV' 40 /usr/bin/osascript "$@"; }
+          osascript() { perl -e 'alarm shift; exec @ARGV' 60 /usr/bin/osascript "$@"; }
+          xcrun simctl launch "$FACE" com.apple.Preferences; xcrun simctl launch "$TOUCH" com.apple.Preferences
           open -a Simulator
-          sleep 25
+          sleep 40
           osascript -e 'tell application "System Events" to get name of every window of process "Simulator"'; echo "windows exit=$?"
-          osascript -e 'tell application "System Events" to get name of every menu bar item of menu bar 1 of process "Simulator"'; echo "menubar exit=$?"
-          for m in Device I/O Features; do
-            echo "===== menu $m"
-            osascript -e "tell application \"System Events\" to get name of every menu item of menu 1 of menu bar item \"$m\" of menu bar 1 of process \"Simulator\""; echo "exit=$?"
-          done
-          echo "===== Features submenus"
-          osascript -e 'tell application "System Events" to tell process "Simulator" to get name of every menu item of menu 1 of (every menu item of menu 1 of menu bar item "Features" of menu bar 1 whose name contains "ID")'; echo "exit=$?"
-      - name: Simulator.app Lock, Home, Rotate with argv (window by name)
-        timeout-minutes: 10
-        continue-on-error: true
-        run: |
-          set +e
-          osascript() { perl -e 'alarm shift; exec @ARGV' 40 /usr/bin/osascript "$@"; }
-          echo "----- TCC (if readable)"; sudo sqlite3 "/Library/Application Support/com.apple.TCC/TCC.db" "select service,client,auth_value from access" 2>&1 | head -40
-          sqlite3 "$HOME/Library/Application Support/com.apple.TCC/TCC.db" "select service,client,auth_value from access" 2>&1 | head -40
           cat > /tmp/press.applescript <<'EOF'
           on run argv
             set deviceName to item 1 of argv
             set menuName to item 2 of argv
             set itemName to item 3 of argv
-            tell application "Simulator" to activate
             tell application "System Events"
+              if not (exists process "Simulator") then error "Simulator isn't open." number 1001
               tell process "Simulator"
+                set matches to (every window whose name is deviceName)
+                if (count of matches) is 0 then set matches to (every window whose name starts with (deviceName & " "))
+                if (count of matches) is 0 then error "No window." number 1002
+                set target to item 1 of matches
                 set frontmost to true
-                set matches to (every window whose name starts with deviceName)
-                if (count of matches) is 0 then error "No Simulator window for " & deviceName number 1001
-                perform action "AXRaise" of item 1 of matches
-                delay 0.5
+                perform action "AXRaise" of target
+                try
+                  set value of attribute "AXMain" of target to true
+                end try
+                delay 0.3
+                set frontName to name of window 1
                 click menu item itemName of menu 1 of menu bar item menuName of menu bar 1
               end tell
             end tell
-            return "pressed " & itemName
+            return "pressed " & itemName & " (front window: " & frontName & ")"
           end run
           EOF
-          shot() { xcrun simctl io "$FACE" screenshot /tmp/$1.png >/dev/null 2>&1; sips -Z 260 /tmp/$1.png --out /tmp/$1-s.png >/dev/null; echo "SHOT $1 BEGIN"; base64 -i /tmp/$1-s.png; echo "SHOT $1 END"; }
-          shot before
-          osascript /tmp/press.applescript "HW Face" Device Lock; echo "lock exit=$?"
-          sleep 3; shot locked
-          osascript /tmp/press.applescript "HW Face" Device Home; echo "home exit=$?"
-          sleep 3; shot home1
-          osascript /tmp/press.applescript "HW Face" Device Home; echo "home2 exit=$?"
-          sleep 3; shot home2
-          osascript /tmp/press.applescript "HW Face" Device "Rotate Left"; echo "rotate exit=$?"
-          sleep 3; shot rotated
+          shot() { for d in FACE TOUCH; do U=${!d}; xcrun simctl io "$U" screenshot /tmp/$1-$d.png >/dev/null 2>&1; sips -Z 200 /tmp/$1-$d.png --out /tmp/$1-$d-s.png >/dev/null; echo "SHOT $1-$d BEGIN"; base64 -i /tmp/$1-$d-s.png; echo "SHOT $1-$d END"; done; }
+          vol() { xcrun simctl spawn "$1" notifyutil -g com.apple.springboard.volume 2>&1; }
+          shot start
+          osascript /tmp/press.applescript "HW Face" Device "Rotate Left"; echo "rotate face exit=$?"; sleep 4; shot rotface
           osascript /tmp/press.applescript "HW Face" Device "Rotate Right"; echo "rotate back exit=$?"
-          osascript /tmp/press.applescript "Nope Phone" Device Home; echo "missing window exit=$?"
-          osascript /tmp/press.applescript "HW Face" Device "No Such Item"; echo "missing item exit=$?"
-
+          osascript /tmp/press.applescript "HW Touch" Device "Rotate Right"; echo "rotate touch exit=$?"; sleep 4; shot rottouch
+          osascript /tmp/press.applescript "HW Touch" Device "Rotate Left"; echo "rotate back exit=$?"
+          osascript /tmp/press.applescript "HW Face" Device Home; echo "home face exit=$?"; sleep 4; shot homeface
+          osascript /tmp/press.applescript "HW Touch" Device Lock; echo "lock touch exit=$?"; sleep 4; shot locktouch
+          osascript /tmp/press.applescript "HW Face" Device "App Switcher"; echo "switcher face exit=$?"; sleep 4; shot switcherface
+          osascript /tmp/press.applescript "HW Face" Device Home; sleep 2
+          osascript /tmp/press.applescript "HW Face" "I/O" "Increase Volume"; echo "volup face exit=$?"; sleep 2; shot volup
+          osascript /tmp/press.applescript "HW Face" "I/O" "Decrease Volume"; echo "voldown face exit=$?"
+          osascript /tmp/press.applescript "HW Face" Device Lock; echo "lock face exit=$?"; sleep 4; shot lockface
+          osascript /tmp/press.applescript "HW" Device Home; echo "prefix-only exit=$?"
   android:
     if: ${{ !contains(github.event.head_commit.message, '[ios-only]') }}
     runs-on: ubuntu-latest
