@@ -31,6 +31,7 @@ struct FeatureSections: View {
                 FramedScreenshotSection()
                 RecordingSection()
             case .app:
+                InstallSection()
                 DeepLinksSection()
                 PushSection()
                 PermissionsSection()
@@ -39,12 +40,15 @@ struct FeatureSections: View {
                 LocaleSection()
             case .device:
                 LocationSection()
+                LocationRoutesSection()
                 AppearanceSection()
                 AccessibilitySection()
                 StatusBarSection()
                 NetworkSection()
                 BatterySection()
                 SMSSection()
+                PhoneCallSection()
+                SnapshotsSection()
             case .design:
                 DesignOverlaySection()
                 GridRulerSection()
