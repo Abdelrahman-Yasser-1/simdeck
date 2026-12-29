@@ -27,7 +27,7 @@ open dist
 SimDeck.app/Contents/
   Info.plist           CFBundleIdentifier io.github.abdelrahman-yasser-1.simdeck,
                        version from VERSION, build number = commit count,
-                       LSUIElement (menu bar only, no Dock icon), macOS 14.0 minimum
+                       LSUIElement false (a normal app with a Dock icon; Settings can hide it), macOS 14.0 minimum
   MacOS/SimDeck        the app
   Helpers/simdeckctl   the command line tool
   Resources/AppIcon.icns

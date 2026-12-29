@@ -93,11 +93,22 @@ struct DeviceSidebar: View {
         .listStyle(.sidebar)
         .overlay {
             if hub.devices.isEmpty {
-                ContentUnavailableView {
-                    Label("No devices running", systemImage: "iphone.slash")
-                } description: {
-                    Text("Boot a simulator or an emulator and it shows up here within a few seconds.")
+                // Small, because the detail beside it already explains what to do.
+                VStack(spacing: 6) {
+                    Image(systemName: "iphone.slash")
+                        .font(.system(size: 22, weight: .regular))
+                        .foregroundStyle(.tertiary)
+                    Text("No devices running")
+                        .font(.callout.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                    Text("Booted simulators and emulators show up here.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
+                .padding(.horizontal, 16)
+                .accessibilityElement(children: .combine)
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -189,11 +200,16 @@ struct DeviceDetail: View {
             DevicePanelBody(device: device, layout: .wide)
                 .id(device.id)
         } else if hub.devices.isEmpty {
-            ScrollView {
-                OnboardingView(alwaysShown: true)
-                    .frame(maxWidth: 520)
+            GeometryReader { proxy in
+                ScrollView {
+                    VStack(spacing: 18) {
+                        SimDeckAppGlyph(size: 56)
+                        OnboardingView(alwaysShown: true)
+                            .frame(maxWidth: 520)
+                    }
                     .padding(24)
-                    .frame(maxWidth: .infinity)
+                    .frame(maxWidth: .infinity, minHeight: proxy.size.height)
+                }
             }
         } else {
             ContentUnavailableView {
