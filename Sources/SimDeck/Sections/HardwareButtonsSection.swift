@@ -45,8 +45,8 @@ struct HardwareButtonsSection: View {
     private var iosNote: some View {
         VStack(alignment: .leading, spacing: 4) {
             UnavailableNote("iOS has no command for these, so SimDeck clicks the Simulator app's menus for this "
-                + "simulator's window, which must be open. macOS asks once to let SimDeck control your Mac "
-                + "(Accessibility).")
+                + "simulator's window, which must be open. The first time, macOS asks to let SimDeck control "
+                + "System Events and to turn SimDeck on under Accessibility.")
             if let url = Self.accessibilitySettings {
                 Button("Open Accessibility settings") { _ = NSWorkspace.shared.open(url) }
                     .controlSize(.small)
