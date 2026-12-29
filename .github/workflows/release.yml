@@ -7,6 +7,11 @@ name: Release
 
 on:
   workflow_dispatch:
+    inputs:
+      publish:
+        description: "Also publish a GitHub release for the VERSION file's tag (v<VERSION>), made from this commit"
+        type: boolean
+        default: false
   push:
     tags: ["v*"]
 
@@ -92,11 +97,17 @@ jobs:
           if-no-files-found: error
 
       - name: Publish the GitHub release
-        if: startsWith(github.ref, 'refs/tags/')
+        if: startsWith(github.ref, 'refs/tags/') || inputs.publish
         env:
           GH_TOKEN: ${{ github.token }}
           DMG_PATH: ${{ steps.dmg.outputs.path }}
         run: |
+          if [[ "$GITHUB_REF_TYPE" != "tag" ]]; then
+            # Run by hand with "publish": make the tag from this commit and release it.
+            GITHUB_REF_NAME="v$(tr -d '[:space:]' < VERSION)"
+            git tag "$GITHUB_REF_NAME" "$GITHUB_SHA"
+            git push origin "refs/tags/$GITHUB_REF_NAME"
+          fi
           # 0.x versions and tags with a suffix (v1.0.0-beta.1) are marked as pre-releases.
           prerelease=()
           if [[ "$GITHUB_REF_NAME" == v0.* || "$GITHUB_REF_NAME" == *-* ]]; then

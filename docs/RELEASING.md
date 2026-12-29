@@ -53,7 +53,8 @@ final one before the first public release.
    such as `v1.0.0-beta.1`, are marked as pre-releases. It stops if the tag doesn't match `VERSION`.
 
 To try a build without releasing, run the workflow by hand: **Actions › Release › Run workflow**.
-The DMG is attached to the run as an artifact.
+The DMG is attached to the run as an artifact. Tick **publish** there to also make the tag
+`v<VERSION>` from that commit and publish the release, without pushing a tag yourself.
 
 ## Signing and notarization (optional)
 
