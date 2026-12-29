@@ -55,7 +55,8 @@ final class DeviceHub {
     /// Finds xcrun and adb again, using any paths set in Settings.
     func reloadTools() {
         let locator = ToolLocator()
-        let newXcrun = locator.locateXcrun(override: AppSettings.defaults.string(forKey: SettingsKey.xcrunPath))
+        let newXcrun = locator.locateXcrunIfXcodeInstalled(
+            override: AppSettings.defaults.string(forKey: SettingsKey.xcrunPath))
         let newAdb = locator.locateAdb(override: AppSettings.defaults.string(forKey: SettingsKey.adbPath))
         if newXcrun != xcrunURL || ios == nil {
             xcrunURL = newXcrun

@@ -39,4 +39,26 @@ import Testing
         #expect(locator(existing: ["/usr/bin/xcrun"]).locateXcrun()?.path == "/usr/bin/xcrun")
         #expect(locator(existing: []).locateXcrun() == nil)
     }
+
+    @Test func skipsTheXcrunStubWhenXcodeIsMissing() {
+        let tool = locator(existing: ["/usr/bin/xcrun"])
+        #expect(tool.locateXcrunIfXcodeInstalled(developerDirectory: nil) == nil)
+        #expect(tool.locateXcrunIfXcodeInstalled(developerDirectory: "/Library/Developer/CommandLineTools") == nil)
+    }
+
+    @Test func findsXcrunWhenXcodeHasSimctl() {
+        let dev = "/Applications/Xcode.app/Contents/Developer"
+        let tool = locator(existing: ["/usr/bin/xcrun", dev + "/usr/bin/simctl"])
+        #expect(tool.locateXcrunIfXcodeInstalled(developerDirectory: dev)?.path == "/usr/bin/xcrun")
+    }
+
+    @Test func developerDirEnvironmentWins() {
+        let tool = locator(existing: ["/usr/bin/xcrun", "/X/usr/bin/simctl"], env: ["DEVELOPER_DIR": "/X"])
+        #expect(tool.locateXcrunIfXcodeInstalled(developerDirectory: nil)?.path == "/usr/bin/xcrun")
+    }
+
+    @Test func settingsOverrideSkipsTheXcodeCheck() {
+        let tool = locator(existing: ["/opt/xcrun"])
+        #expect(tool.locateXcrunIfXcodeInstalled(override: "/opt/xcrun", developerDirectory: nil)?.path == "/opt/xcrun")
+    }
 }
