@@ -76,8 +76,17 @@ struct DeviceSidebar: View {
         _selection = selection
     }
 
+    /// Clicking empty space in a list clears its selection; keep the current device instead.
+    private var keptSelection: Binding<String?> {
+        Binding(
+            get: { selection },
+            set: { newValue in
+                if let newValue { selection = newValue }
+            })
+    }
+
     var body: some View {
-        List(selection: $selection) {
+        List(selection: keptSelection) {
             ForEach(DevicePlatform.allCases, id: \.self) { platform in
                 let devices = hub.devices.filter { $0.platform == platform }
                 if !devices.isEmpty {
@@ -198,7 +207,6 @@ struct DeviceDetail: View {
     var body: some View {
         if let device = hub.selectedDevice {
             DevicePanelBody(device: device, layout: .wide)
-                .id(device.id)
         } else if hub.devices.isEmpty {
             GeometryReader { proxy in
                 ScrollView {

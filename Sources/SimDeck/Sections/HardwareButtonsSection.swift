@@ -8,7 +8,8 @@ import SwiftUI
 struct HardwareButtonsSection: View {
     @Environment(DeviceHub.self) private var hub
 
-    private let columns = [GridItem(.adaptive(minimum: 100), spacing: 6)]
+    /// Three columns everywhere: in a wide window, an adaptive grid made four or more and cut the labels short.
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: 6), count: 3)
 
     /// System Settings > Privacy & Security > Accessibility.
     private static let accessibilitySettings =
