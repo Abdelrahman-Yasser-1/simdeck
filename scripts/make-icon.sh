@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Draws SimDeck's app icon and writes it as an .icns file. Runs on macOS.
+# Turns SimDeck's app icon (assets/AppIcon-1024.png) into an .icns file. Runs on macOS.
 # Usage: scripts/make-icon.sh <output.icns>
 set -euo pipefail
 
@@ -16,9 +16,8 @@ trap 'rm -rf "$WORK"' EXIT
 ICONSET="$WORK/AppIcon.iconset"
 mkdir -p "$ICONSET"
 
-# Compile instead of interpreting the script: faster and works the same on CI.
-swiftc -O -o "$WORK/make-icon" "$ROOT/scripts/make-icon.swift"
-"$WORK/make-icon" "$WORK/icon-1024.png"
+# The 1024 px master is drawn from assets/AppIcon.svg by scripts/render-icon.py.
+cp "$ROOT/assets/AppIcon-1024.png" "$WORK/icon-1024.png"
 
 for size in 16 32 128 256 512; do
     double=$((size * 2))

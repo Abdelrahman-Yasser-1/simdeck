@@ -9,7 +9,7 @@ with Xcode 16 or later, or on GitHub Actions.
 | Script | What it does |
 | --- | --- |
 | `scripts/build-app.sh` | Builds `SimDeck` and `simdeckctl` in release mode for Apple silicon and Intel, joins them into universal binaries, assembles `dist/SimDeck.app`, draws the icon and signs it. |
-| `scripts/make-icon.sh` | Draws the app icon (`scripts/make-icon.swift`) and turns it into `AppIcon.icns` with `sips` and `iconutil`. Called by `build-app.sh`; if it fails, the app keeps the default icon. |
+| `scripts/make-icon.sh` | Turns the app icon (`assets/AppIcon-1024.png`) into `AppIcon.icns` with `sips` and `iconutil`. Called by `build-app.sh`; if it fails, the app keeps the default icon. To change the icon, edit `assets/AppIcon.svg` and run `scripts/render-icon.py` (needs Python with `cairosvg` and `Pillow`). |
 | `scripts/make-dmg.sh` | Packs the app into `dist/SimDeck-<version>.dmg` with an `/Applications` shortcut. |
 | `scripts/notarize.sh` | Sends the DMG to Apple's notary service and staples the ticket. Skips (exit 0) when no Apple credentials are set. |
 

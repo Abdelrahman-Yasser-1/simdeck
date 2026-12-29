@@ -83,19 +83,19 @@ struct SimDeckAppGlyph: View {
     var body: some View {
         RoundedRectangle(cornerRadius: size * 0.28, style: .continuous)
             .fill(LinearGradient(
-                colors: [Color(red: 0.24, green: 0.56, blue: 1.0), Color(red: 0.49, green: 0.32, blue: 0.96)],
+                // Same blue to cyan as the app icon (assets/AppIcon.svg).
+                colors: [Color(red: 0.11, green: 0.31, blue: 0.85), Color(red: 0.02, green: 0.71, blue: 0.83)],
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing))
             .overlay {
-                Image(systemName: "iphone.gen3.radiowaves.left.and.right")
-                    .font(.system(size: size * 0.46, weight: .semibold))
+                BrandMarkView(size: size * 0.74)
                     .foregroundStyle(.white)
             }
             .overlay {
                 RoundedRectangle(cornerRadius: size * 0.28, style: .continuous)
                     .strokeBorder(Color.white.opacity(0.22), lineWidth: 0.5)
             }
-            .shadow(color: Color(red: 0.3, green: 0.4, blue: 0.95).opacity(0.25), radius: 4, y: 2)
+            .shadow(color: Color(red: 0.15, green: 0.45, blue: 0.9).opacity(0.25), radius: 4, y: 2)
             .frame(width: size, height: size)
             .accessibilityHidden(true)
     }
