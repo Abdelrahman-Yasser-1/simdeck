@@ -113,17 +113,17 @@ final class DeviceHub {
         _ work: @escaping @MainActor (Device, any DeviceController) async throws -> String?
     ) {
         guard let device = selectedDevice, let controller = controller(for: device.platform) else {
-            status = .failure("Pick a running simulator or emulator first.")
+            setStatus(.failure("Pick a running simulator or emulator first."))
             return
         }
         isBusy = true
-        status = .working(label)
+        setStatus(.working(label))
         Task {
             do {
                 let message = try await work(device, controller)
-                status = .success(message ?? "Done")
+                setStatus(.success(message ?? "Done"))
             } catch {
-                status = .failure(error.localizedDescription)
+                setStatus(.failure(error.localizedDescription))
             }
             isBusy = false
         }
@@ -131,7 +131,33 @@ final class DeviceHub {
 
     /// Shows a message without running anything, such as a validation error.
     func show(_ status: Status?) {
-        self.status = status
+        setStatus(status)
+    }
+
+    /// Hides the status toast now, such as when its close button is pressed.
+    func dismissStatus() {
+        setStatus(nil)
+    }
+
+    private var statusClearTask: Task<Void, Never>?
+
+    /// Shows a status and hides it by itself after a while: successes after 4 seconds,
+    /// errors after 12 so there's time to read them. "Working…" stays until the action ends.
+    private func setStatus(_ newStatus: Status?) {
+        statusClearTask?.cancel()
+        statusClearTask = nil
+        status = newStatus
+        let seconds: Double
+        switch newStatus {
+        case .success: seconds = 4
+        case .failure: seconds = 12
+        case .working, nil: return
+        }
+        statusClearTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(seconds))
+            guard !Task.isCancelled, let self, self.status == newStatus else { return }
+            self.status = nil
+        }
     }
 }
 extension DeviceHub {
