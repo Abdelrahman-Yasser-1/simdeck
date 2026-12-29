@@ -7,6 +7,8 @@ let package = Package(
     products: [
         .executable(name: "SimDeck", targets: ["SimDeck"]),
         .library(name: "SimDeckCore", targets: ["SimDeckCore"]),
+        // Lowercase, so it can't clash with the SimDeck app binary on case-insensitive disks.
+        .executable(name: "simdeckctl", targets: ["SimDeckCtl"]),
     ],
     targets: [
         // Platform-neutral engine: finds tools, runs simctl/adb, parses output.
@@ -18,6 +20,11 @@ let package = Package(
             dependencies: ["SimDeckCore"],
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
+        // The command line tool: argument parsing and commands (Foundation only, builds on Linux).
+        .target(name: "SimDeckCommandLine", dependencies: ["SimDeckCore"]),
+        // `simdeckctl`, a thin main around SimDeckCommandLine.
+        .executableTarget(name: "SimDeckCtl", dependencies: ["SimDeckCommandLine"]),
         .testTarget(name: "SimDeckCoreTests", dependencies: ["SimDeckCore"]),
+        .testTarget(name: "SimDeckCommandLineTests", dependencies: ["SimDeckCommandLine", "SimDeckCore"]),
     ]
 )
