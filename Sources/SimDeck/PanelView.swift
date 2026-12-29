@@ -10,6 +10,7 @@ struct PanelView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             header
+            OnboardingView()
             DevicePicker()
             TargetAppFields()
             StatusLine()

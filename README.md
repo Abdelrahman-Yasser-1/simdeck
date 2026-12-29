@@ -11,27 +11,56 @@ in your app.
 | Feature | iOS Simulator | Android emulator |
 | --- | --- | --- |
 | Device list and picker | yes | yes |
-| Screenshot | planned | planned |
-| Screen recording | planned | planned |
-| Saved deep links | planned | planned |
-| Location | planned | planned |
-| Dark mode | planned | planned (Android 10+) |
-| Clean status bar | planned | planned |
-| Permissions | planned | planned |
-| Reset app cache / clear app data | planned | planned |
-| Incoming SMS | not possible (see below) | planned |
+| Screenshot (to file or clipboard) | yes | yes |
+| Saved deep links, with fill-in values | yes | yes |
+| Location and saved places | yes | yes (set only; Android has no "clear") |
+| Dark mode | yes | yes (Android 10+) |
+| Reset app cache / delete app data | yes | yes (cache alone: debug builds or root) |
+| App info: version, data folder, preferences | yes | yes |
+| Incoming SMS | no: the simulator has no Messages service, so SimDeck copies a code to its clipboard instead | yes |
+| Network speed and offline | no: the simulator uses your Mac's network | yes |
+| Battery and signal | no: the simulator has no battery or radio | yes |
+| Emulator snapshots (save, load, delete) | no: simctl has no snapshots | yes |
+| Design overlay and grid with rulers | yes | yes |
+| `simdeckctl` command line tool | yes | yes |
 
-## Run it
+More cards are on the way: screen recording, framed screenshots, push notifications,
+permissions, clean status bar, accessibility, language and region, app install,
+GPS routes and fake phone calls.
 
-Needs macOS 14 or later, Xcode 15 or later, and Android Studio's platform tools for Android.
+## Install
+
+1. Download the latest `SimDeck-<version>.dmg` from [Releases](https://github.com/Abdelrahman-Yasser-1/simdeck/releases).
+2. Open it and drag **SimDeck** onto **Applications**.
+3. Open SimDeck from Applications. A phone icon appears in the menu bar; click it.
+
+Until SimDeck is signed with an Apple Developer ID, macOS asks you to confirm the first launch:
+
+- **macOS 14:** right-click SimDeck in Applications, choose **Open**, then **Open** again.
+- **macOS 15 or later:** open it once (macOS blocks it), then go to **System Settings › Privacy & Security**,
+  scroll down to the message about SimDeck and click **Open Anyway**.
+
+You only do this once. The first time the panel opens, a short welcome checks that Xcode
+and Android Studio's tools are found and a device is running, and says how to fix each.
+
+Needs macOS 14 or later, plus Xcode for iOS simulators and/or Android Studio (with SDK Platform-Tools)
+for emulators. SimDeck finds `adb` in `ANDROID_HOME`, `ANDROID_SDK_ROOT`, `~/Library/Android/sdk` or
+Homebrew; set another path in Settings if yours lives elsewhere.
+
+The app also carries `simdeckctl`, at `SimDeck.app/Contents/Helpers/simdeckctl`.
+
+## Run from source
+
+Needs Xcode 16 or later.
 
 ```sh
 swift run SimDeck
 ```
 
-A phone icon appears in the menu bar. Boot a simulator or emulator and it shows up within a few seconds.
+Boot a simulator or emulator and it shows up within a few seconds.
 
-SimDeck finds `adb` in `ANDROID_HOME`, `ANDROID_SDK_ROOT`, `~/Library/Android/sdk` or Homebrew. Set another path in Settings if yours lives elsewhere.
+To build the app bundle and DMG yourself: `scripts/build-app.sh` then `scripts/make-dmg.sh`
+(see [docs/RELEASING.md](docs/RELEASING.md)).
 
 ## Command line
 

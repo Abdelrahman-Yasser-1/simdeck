@@ -1,0 +1,105 @@
+name: Release
+
+# Builds SimDeck.app and a DMG. Run it by hand from the Actions tab, or push a tag
+# such as v0.1.0 to also publish a GitHub release with the DMG attached.
+# Signing and notarization run only when their secrets are set (see docs/RELEASING.md);
+# without them the app is signed ad hoc.
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build app and DMG
+    runs-on: macos-15
+    timeout-minutes: 45
+    env:
+      # Secrets can't be read in `if:`, so they're mapped to env vars first.
+      SIGN_IDENTITY: ${{ secrets.SIGN_IDENTITY }}
+      DEVELOPER_ID_P12_BASE64: ${{ secrets.DEVELOPER_ID_P12_BASE64 }}
+      DEVELOPER_ID_P12_PASSWORD: ${{ secrets.DEVELOPER_ID_P12_PASSWORD }}
+      APPLE_ID: ${{ secrets.APPLE_ID }}
+      TEAM_ID: ${{ secrets.TEAM_ID }}
+      APP_PASSWORD: ${{ secrets.APP_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Full history, so the build number (commit count) is right.
+          fetch-depth: 0
+
+      - name: Toolchain
+        run: |
+          xcodebuild -version
+          swift --version
+
+      - name: Check the tag matches VERSION
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          expected="v$(tr -d '[:space:]' < VERSION)"
+          if [[ "$GITHUB_REF_NAME" != "$expected" ]]; then
+            echo "::error::Tag $GITHUB_REF_NAME doesn't match VERSION ($expected)."
+            exit 1
+          fi
+
+      - name: Import the Developer ID certificate
+        if: env.SIGN_IDENTITY != '' && env.DEVELOPER_ID_P12_BASE64 != ''
+        run: |
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          keychain_password="$(uuidgen)"
+          echo "$DEVELOPER_ID_P12_BASE64" | base64 --decode > "$RUNNER_TEMP/developer-id.p12"
+          security create-keychain -p "$keychain_password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$keychain_password" "$keychain"
+          security import "$RUNNER_TEMP/developer-id.p12" -k "$keychain" \
+            -P "$DEVELOPER_ID_P12_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$keychain_password" "$keychain"
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          rm -f "$RUNNER_TEMP/developer-id.p12"
+
+      - name: Build SimDeck.app
+        run: scripts/build-app.sh
+
+      - name: Make the DMG
+        run: scripts/make-dmg.sh
+
+      - name: Notarize
+        if: env.SIGN_IDENTITY != '' && env.APPLE_ID != '' && env.TEAM_ID != '' && env.APP_PASSWORD != ''
+        run: scripts/notarize.sh
+
+      - name: Find the DMG
+        id: dmg
+        run: |
+          version="$(tr -d '[:space:]' < VERSION)"
+          echo "path=dist/SimDeck-$version.dmg" >> "$GITHUB_OUTPUT"
+          echo "name=SimDeck-$version" >> "$GITHUB_OUTPUT"
+
+      - name: Upload the DMG
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.dmg.outputs.name }}
+          path: ${{ steps.dmg.outputs.path }}
+          if-no-files-found: error
+
+      - name: Publish the GitHub release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DMG_PATH: ${{ steps.dmg.outputs.path }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" "$DMG_PATH" \
+            --title "SimDeck ${GITHUB_REF_NAME#v}" \
+            --generate-notes \
+            --verify-tag
+
+      - name: Remove the signing keychain
+        if: always() && env.SIGN_IDENTITY != '' && env.DEVELOPER_ID_P12_BASE64 != ''
+        run: security delete-keychain "$RUNNER_TEMP/signing.keychain-db" || true
