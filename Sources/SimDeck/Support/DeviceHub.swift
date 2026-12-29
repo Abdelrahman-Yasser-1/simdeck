@@ -35,6 +35,8 @@ final class DeviceHub {
     private(set) var ios: IOSSimulatorController?
     private(set) var android: AndroidEmulatorController?
     private var pollTask: Task<Void, Never>?
+    /// True for the sample hub used to render screenshots: it never polls or runs commands.
+    private(set) var isPreview = false
 
     init() {
         selectedDeviceID = AppSettings.defaults.string(forKey: SettingsKey.selectedDeviceID)
@@ -54,6 +56,7 @@ final class DeviceHub {
 
     /// Finds xcrun and adb again, using any paths set in Settings.
     func reloadTools() {
+        guard !isPreview else { return }
         let locator = ToolLocator()
         let newXcrun = locator.locateXcrunIfXcodeInstalled(
             override: AppSettings.defaults.string(forKey: SettingsKey.xcrunPath))
@@ -70,7 +73,7 @@ final class DeviceHub {
 
     /// Refreshes the device list every few seconds.
     func startPolling() {
-        guard pollTask == nil else { return }
+        guard pollTask == nil, !isPreview else { return }
         pollTask = Task { [weak self] in
             while !Task.isCancelled {
                 await self?.refresh()
@@ -85,6 +88,7 @@ final class DeviceHub {
     }
 
     func refresh() async {
+        guard !isPreview else { return }
         reloadTools()
         var controllers: [any DeviceController] = []
         var missing: [DevicePlatform: String] = [:]
@@ -127,6 +131,28 @@ final class DeviceHub {
 
     /// Shows a message without running anything, such as a validation error.
     func show(_ status: Status?) {
+        self.status = status
+    }
+}
+extension DeviceHub {
+    /// A hub filled with sample devices, for rendering screenshots of the panel.
+    /// It never polls or runs commands, so no simulator or emulator is needed.
+    static func preview(devices: [Device], selected: String?, tools: (xcrun: URL?, adb: URL?)) -> DeviceHub {
+        let hub = DeviceHub()
+        hub.isPreview = true
+        hub.stopPolling()
+        hub.ios = nil
+        hub.android = nil
+        hub.xcrunURL = tools.xcrun
+        hub.adbURL = tools.adb
+        hub.devices = devices
+        hub.problems = [:]
+        hub.selectedDeviceID = selected
+        return hub
+    }
+
+    /// Shows a status line in the sample hub.
+    func previewStatus(_ status: Status?) {
         self.status = status
     }
 }
