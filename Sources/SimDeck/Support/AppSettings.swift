@@ -9,6 +9,8 @@ enum SettingsKey {
     static let iosBundleID = "targetIOSBundleID"
     static let androidPackage = "targetAndroidPackage"
     static let selectedDeviceID = "selectedDeviceID"
+    static let showInMenuBar = "showInMenuBar"
+    static let showInDock = "showInDock"
 }
 
 enum AppSettings {

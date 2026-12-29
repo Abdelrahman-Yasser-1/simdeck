@@ -4,15 +4,26 @@ import SwiftUI
 
 /// A first-run welcome at the top of the panel: checks that the tools SimDeck
 /// needs are installed and a device is running, with a plain fix for each.
-/// It stays until the user dismisses it.
+/// It stays until the user dismisses it. The main window also shows it, without the
+/// Done button, whenever no device is running.
 struct OnboardingView: View {
     @Environment(DeviceHub.self) private var hub
     @AppStorage("onboardingDone") private var onboardingDone = false
+    /// Show the checks even after Done, as help for when no device is running.
+    var alwaysShown = false
+
+    init(alwaysShown: Bool = false) {
+        self.alwaysShown = alwaysShown
+    }
 
     var body: some View {
-        if !onboardingDone {
+        if alwaysShown || !onboardingDone {
             card
         }
+    }
+
+    private var title: String {
+        alwaysShown ? "No simulator or emulator is running" : "Welcome to SimDeck"
     }
 
     private var card: some View {
@@ -20,7 +31,7 @@ struct OnboardingView: View {
             HStack(alignment: .top, spacing: 10) {
                 SimDeckIconTile(systemImage: "hand.wave.fill", color: .orange, size: 30)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Welcome to SimDeck")
+                    Text(title)
                         .font(.system(size: 13, weight: .semibold))
                         .accessibilityAddTraits(.isHeader)
                     UnavailableNote("You need Xcode for iOS simulators, Android Studio for emulators, or both.")
@@ -51,10 +62,12 @@ struct OnboardingView: View {
                     Task { await hub.refresh() }
                 }
                 .simDeckButtonStyle()
-                Button("Done") {
-                    onboardingDone = true
+                if !alwaysShown {
+                    Button("Done") {
+                        onboardingDone = true
+                    }
+                    .simDeckProminentButton()
                 }
-                .simDeckProminentButton()
             }
             .font(.callout)
             .controlSize(.small)

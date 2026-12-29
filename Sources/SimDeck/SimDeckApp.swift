@@ -5,19 +5,42 @@ import SwiftUI
 
 @main
 struct SimDeckApp: App {
+    @NSApplicationDelegateAdaptor(SimDeckAppDelegate.self) private var appDelegate
     @State private var hub: DeviceHub
+    @AppStorage(SettingsKey.showInMenuBar) private var showInMenuBar = true
 
     init() {
-        // A menu bar app: no Dock icon, even when run with `swift run`.
-        NSApplication.shared.setActivationPolicy(.accessory)
+        // A normal app with a Dock icon, unless "Show in Dock" was turned off in Settings;
+        // then it lives in the menu bar only.
+        AppVisibility.applyDockPolicy(activate: false)
+        _ = AppVisibility.launchDate
         let hub = DeviceHub()
         _hub = State(initialValue: hub)
-        // Global hot keys work from launch, before the panel is ever opened.
+        // The device list and the global hot keys work from launch.
+        hub.startPolling()
         ShortcutsManager.shared.start(hub: hub)
     }
 
     var body: some Scene {
-        MenuBarExtra {
+        // First, so it's the window SimDeck opens at launch.
+        Window("SimDeck", id: SimDeckWindowID.main) {
+            MainWindowView()
+                .environment(hub)
+        }
+        .defaultSize(width: 1000, height: 720)
+        .windowResizability(.contentMinSize)
+
+        // A device's own window, one per device ID.
+        WindowGroup("Device", id: SimDeckWindowID.device, for: String.self) { $deviceID in
+            DeviceWindowView(deviceID: deviceID)
+                .environment(hub)
+        }
+        .defaultSize(width: 420, height: 780)
+        .windowResizability(.contentMinSize)
+        // No File › New for it: a device window only makes sense for a picked device.
+        .commandsRemoved()
+
+        MenuBarExtra(isInserted: menuBarInserted) {
             PanelView()
                 .environment(hub)
         } label: {
@@ -29,6 +52,14 @@ struct SimDeckApp: App {
             SettingsView()
                 .environment(hub)
         }
+    }
+
+    /// The menu bar icon's setting. Removing the icon (in Settings, or by dragging it out
+    /// of the menu bar with ⌘) turns the Dock icon on, so SimDeck stays reachable.
+    private var menuBarInserted: Binding<Bool> {
+        Binding(
+            get: { showInMenuBar },
+            set: { AppVisibility.setShowInMenuBar($0) })
     }
 }
 #endif
