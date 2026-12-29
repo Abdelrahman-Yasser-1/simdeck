@@ -1,0 +1,191 @@
+name: Verify shake (scratch, not for merging)
+
+on:
+  push:
+    branches: [verify/shake]
+
+permissions:
+  contents: read
+
+jobs:
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Tools
+        run: |
+          set +e
+          sw_vers; uname -m; xcodebuild -version
+          echo "--- simctl help (top)"; xcrun simctl help 2>&1 | head -60
+          echo "--- simctl help notify_post"; xcrun simctl help notify_post 2>&1
+          echo "--- runtimes"; xcrun simctl list runtimes
+      - name: Create and boot a simulator
+        run: |
+          set -e
+          read RT DT < <(xcrun simctl list runtimes -j | python3 -c '
+          import json, sys
+          rs = [r for r in json.load(sys.stdin)["runtimes"] if r.get("platform") == "iOS" and r.get("isAvailable")]
+          r = rs[-1]
+          phones = [d["identifier"] for d in r.get("supportedDeviceTypes", []) if d.get("productFamily") == "iPhone"]
+          print(r["identifier"], phones[-1])')
+          echo "runtime=$RT devicetype=$DT"
+          UDID=$(xcrun simctl create shake-test "$DT" "$RT")
+          OFF=$(xcrun simctl create shake-off "$DT" "$RT")
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          echo "OFF=$OFF" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl list devices | grep shake
+      - name: notify_post on a booted and a shut-down simulator
+        run: |
+          set +e
+          echo "--- booted"
+          xcrun simctl notify_post "$UDID" com.apple.UIKit.SimulatorShake; echo "exit=$?"
+          echo "--- shut down"
+          xcrun simctl notify_post "$OFF" com.apple.UIKit.SimulatorShake; echo "exit=$?"
+          echo "--- unknown udid"
+          xcrun simctl notify_post 00000000-0000-0000-0000-000000000000 com.apple.UIKit.SimulatorShake; echo "exit=$?"
+      - name: Does the notification reach the simulator? (notifyutil)
+        run: |
+          set +e
+          for tool in notifyutil /usr/bin/notifyutil; do
+            echo "--- spawn $tool -1"
+            xcrun simctl spawn "$UDID" $tool -1 com.apple.UIKit.SimulatorShake > /tmp/notify.txt 2>&1 &
+            PID=$!
+            sleep 3
+            xcrun simctl notify_post "$UDID" com.apple.UIKit.SimulatorShake; echo "post exit=$?"
+            sleep 3
+            kill $PID 2>/dev/null
+            wait $PID 2>/dev/null; echo "notifyutil exit=$?"
+            cat /tmp/notify.txt
+          done
+      - name: Does a UIKit app get a shake?
+        run: |
+          set +e
+          mkdir -p /tmp/shake/ShakeApp.app && cd /tmp/shake
+          cat > main.swift <<'EOF'
+          import UIKit
+          func say(_ s: String) { print(s); fflush(stdout); NSLog("%@", s) }
+          final class ShakeVC: UIViewController {
+              override var canBecomeFirstResponder: Bool { true }
+              override func viewDidAppear(_ animated: Bool) {
+                  super.viewDidAppear(animated)
+                  say("READY first=\(becomeFirstResponder())")
+              }
+              override func motionBegan(_ motion: UIEvent.EventSubtype, with event: UIEvent?) {
+                  say("MOTION_BEGAN \(motion.rawValue)")
+              }
+              override func motionEnded(_ motion: UIEvent.EventSubtype, with event: UIEvent?) {
+                  if motion == .motionShake { say("SHAKE_RECEIVED") }
+              }
+          }
+          final class AppDelegate: UIResponder, UIApplicationDelegate {
+              var window: UIWindow?
+              func application(_ application: UIApplication,
+                               didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+                  let w = UIWindow(frame: UIScreen.main.bounds)
+                  w.rootViewController = ShakeVC()
+                  w.makeKeyAndVisible()
+                  window = w
+                  return true
+              }
+          }
+          UIApplicationMain(CommandLine.argc, CommandLine.unsafeArgv, nil, NSStringFromClass(AppDelegate.self))
+          EOF
+          ARCH=$(uname -m)
+          xcrun --sdk iphonesimulator swiftc -target "$ARCH-apple-ios17.0-simulator" main.swift -o ShakeApp.app/ShakeApp; echo "swiftc exit=$?"
+          cat > ShakeApp.app/Info.plist <<'EOF'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+          <key>CFBundleIdentifier</key><string>com.example.shaketest</string>
+          <key>CFBundleExecutable</key><string>ShakeApp</string>
+          <key>CFBundleName</key><string>ShakeApp</string>
+          <key>CFBundlePackageType</key><string>APPL</string>
+          <key>CFBundleVersion</key><string>1</string>
+          <key>CFBundleShortVersionString</key><string>1.0</string>
+          <key>LSRequiresIPhoneOS</key><true/>
+          <key>MinimumOSVersion</key><string>17.0</string>
+          <key>UIDeviceFamily</key><array><integer>1</integer></array>
+          <key>CFBundleSupportedPlatforms</key><array><string>iPhoneSimulator</string></array>
+          </dict></plist>
+          EOF
+          codesign -s - ShakeApp.app; echo "codesign exit=$?"
+          xcrun simctl install "$UDID" ShakeApp.app; echo "install exit=$?"
+          xcrun simctl launch --console-pty "$UDID" com.example.shaketest > /tmp/app.log 2>&1 &
+          for i in $(seq 1 30); do grep -q READY /tmp/app.log && break; sleep 1; done
+          echo "--- app log before shake"; cat /tmp/app.log
+          xcrun simctl notify_post "$UDID" com.apple.UIKit.SimulatorShake; echo "post exit=$?"
+          sleep 4
+          echo "--- app log after shake"; cat /tmp/app.log
+          grep -q SHAKE_RECEIVED /tmp/app.log && echo "RESULT: the app got the shake" || echo "RESULT: no shake seen in the app log"
+          xcrun simctl io "$UDID" screenshot /tmp/after.png; echo "screenshot exit=$?"
+
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install emulator and image
+        run: |
+          set -e
+          SM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SM" --licenses > /dev/null || true
+          "$SM" "emulator" "platform-tools" "system-images;android-34;google_apis;x86_64" > /dev/null
+          echo "no" | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n shake -k "system-images;android-34;google_apis;x86_64" -d pixel_6
+      - name: Boot
+        run: |
+          set -e
+          export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          nohup emulator -avd shake -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot > /tmp/emu.log 2>&1 &
+          adb wait-for-device
+          for i in $(seq 1 180); do
+            [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && break
+            sleep 2
+          done
+          adb devices -l
+          emulator -version | head -2
+      - name: Sensor console
+        run: |
+          set +e
+          export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          S=$(adb devices | awk '/emulator-/{print $1; exit}')
+          echo "serial=$S"
+          echo "--- help sensor"; adb -s $S emu help sensor; echo "exit=$?"
+          echo "--- help sensor set"; adb -s $S emu help sensor set; echo "exit=$?"
+          echo "--- sensor status"; adb -s $S emu sensor status; echo "exit=$?"
+          echo "--- resting acceleration"; adb -s $S emu sensor get acceleration; echo "exit=$?"
+          for v in 15:0:9.81 -15:0:9.81 15:0:9.81 -15:0:9.81; do
+            START=$(date +%s%N)
+            echo "--- set $v"; adb -s $S emu sensor set acceleration $v; echo "exit=$?"
+            END=$(date +%s%N); echo "took $(( (END-START)/1000000 )) ms"
+            adb -s $S emu sensor get acceleration
+          done
+          echo "--- bad value (two numbers)"; adb -s $S emu sensor set acceleration 1:2; echo "exit=$?"
+          echo "--- bad value (word)"; adb -s $S emu sensor set acceleration up; echo "exit=$?"
+          echo "--- unknown sensor"; adb -s $S emu sensor set shaker 1:2:3; echo "exit=$?"
+          echo "--- restore 0:9.81:0"; adb -s $S emu sensor set acceleration 0:9.81:0; echo "exit=$?"
+          adb -s $S emu sensor get acceleration
+      - name: Guest sees the values? (sensorservice)
+        run: |
+          set +e
+          export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          S=$(adb devices | awk '/emulator-/{print $1; exit}')
+          adb -s $S shell dumpsys sensorservice | grep -iE -A3 'accelerometer' | head -40
+      - name: Dev menu key
+        run: |
+          set +e
+          export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          S=$(adb devices | awk '/emulator-/{print $1; exit}')
+          adb -s $S shell input keyevent 82; echo "exit=$?"
+          adb -s $S shell input keyevent KEYCODE_MENU; echo "exit=$?"
