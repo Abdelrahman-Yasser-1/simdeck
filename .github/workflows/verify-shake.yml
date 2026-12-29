@@ -186,12 +186,29 @@ jobs:
           echo "--- unknown sensor"; adb -s $S emu sensor set shaker 1:2:3; echo "exit=$?"
           echo "--- restore 0:9.81:0"; adb -s $S emu sensor set acceleration 0:9.81:0; echo "exit=$?"
           adb -s $S emu sensor get acceleration
-      - name: Guest sees the values? (sensorservice)
+      - name: SimDeck's exact shake, then what the guest saw
         run: |
           set +e
           export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
           S=$(adb devices | awk '/emulator-/{print $1; exit}')
-          adb -s $S shell dumpsys sensorservice | grep -iE -A3 'accelerometer' | head -40
+          adb -s $S emu sensor set acceleration 0:9.77631:0.812349
+          sleep 2
+          echo "--- rotation before"; adb -s $S shell dumpsys window displays | grep -m2 -iE 'mCurrentRotation|mRotation' ; adb -s $S shell settings get system accelerometer_rotation
+          REST=$(adb -s $S emu sensor get acceleration | sed -n 's/^acceleration = //p' | tr -d '\r')
+          echo "rest=$REST"
+          Y=$(echo "$REST" | cut -d: -f2); Z=$(echo "$REST" | cut -d: -f3)
+          START=$(date +%s%N)
+          for X in 20 -20 20 -20 20 -20; do
+            adb -s $S emu sensor set acceleration "$X:$Y:$Z" | tr '\n' ' '; echo "($X)"
+            sleep 0.12
+          done
+          adb -s $S emu sensor set acceleration "$REST"
+          END=$(date +%s%N); echo "whole shake took $(( (END-START)/1000000 )) ms"
+          adb -s $S emu sensor get acceleration
+          sleep 1
+          echo "--- accelerometer events the guest got (x, y, z)"
+          adb -s $S shell dumpsys sensorservice | sed -n '/Goldfish 3-axis Accelerometer: last/,/^[^ \t]/p' | head -60
+          echo "--- rotation after"; adb -s $S shell dumpsys window displays | grep -m2 -iE 'mCurrentRotation|mRotation'
       - name: Dev menu key
         run: |
           set +e
