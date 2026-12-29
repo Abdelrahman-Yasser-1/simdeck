@@ -1,13 +1,14 @@
 name: Screenshots
 
-# Renders the panel to PNGs with sample devices and uploads them as an artifact.
+# Renders the panel to PNGs with sample devices, uploads them as an artifact,
+# and pushes them to the `screenshots-output` branch so they can be viewed on GitHub.
 on:
   workflow_dispatch:
   push:
     branches: ['shots/**']
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   render:
@@ -24,3 +25,18 @@ jobs:
           name: simdeck-screenshots
           path: shots/*.png
           if-no-files-found: error
+      - name: Push to the screenshots-output branch
+        env:
+          SOURCE_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/out"
+          mkdir -p "$out"
+          cp shots/*.png "$out/"
+          cd "$out"
+          git init -q -b screenshots-output
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Screenshots rendered from $SOURCE_SHA"
+          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" screenshots-output
