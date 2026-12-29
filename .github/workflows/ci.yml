@@ -29,9 +29,10 @@ jobs:
     name: Build and test (macOS)
     # macOS minutes cost about 10x Linux on private repos, so this runs on
     # pull requests only, after the cheap Linux job has passed.
+    # Intel runners: GitHub's arm64 macOS pool kept cancelling queued jobs for lack of capacity.
     if: github.event_name == 'pull_request'
     needs: core-linux
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
