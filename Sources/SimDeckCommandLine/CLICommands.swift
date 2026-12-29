@@ -8,7 +8,7 @@ import SimDeckCore
 public enum CLICommands {
     public static let all: [CLICommandSpec] = [
         devices, screenshot, open, location, appearance, cache, data, sms, clipboard, network, battery,
-        appInfo, snapshot, shake,
+        appInfo, snapshot, shake, biometrics, button,
     ]
 
     public static func spec(named name: String) -> CLICommandSpec? {
@@ -290,5 +290,79 @@ public enum CLICommands {
             throw input.usageError("shake takes nothing or dev-menu, not \"\(word)\".")
         }
         return CLIShakeAction(devMenu: true)
+    }
+
+    static let biometrics = CLICommandSpec(
+        name: "biometrics",
+        usage: [
+            "biometrics match|nomatch [face|touch]",
+            "biometrics enroll|unenroll",
+            "biometrics touch <finger 1-10>",
+        ],
+        summary: "Fake Face ID, Touch ID or a fingerprint.",
+        details: [
+            "iOS: match and nomatch show a matching or wrong face or finger; enroll and unenroll turn",
+            "enrollment on or off. Face ID or Touch ID is guessed from the model unless you add face or touch.",
+            "Android: touch taps the sensor with a finger number. Enroll a finger first in the emulator's",
+            "Settings > Security > Fingerprint; another number then counts as a wrong finger.",
+        ]
+    ) { input in
+        guard let sub = input.arguments.first?.lowercased() else {
+            throw input.usageError("biometrics needs match, nomatch, enroll, unenroll or touch.")
+        }
+        let rest = Array(input.arguments.dropFirst())
+        switch sub {
+        case "match", "nomatch":
+            try input.requireCount(0...1, of: rest)
+            var kind: BiometricKind?
+            if let word = rest.first {
+                switch word.lowercased() {
+                case "face", "faceid", "face-id": kind = .faceID
+                case "touch", "touchid", "touch-id", "finger": kind = .touchID
+                default: throw input.usageError("Pick face or touch, not \"\(word)\".")
+                }
+            }
+            return CLIBiometricsAction(step: .match(sub == "match", kind))
+        case "enroll", "unenroll":
+            try input.requireCount(0...0, of: rest)
+            return CLIBiometricsAction(step: .enroll(sub == "enroll"))
+        case "touch":
+            try input.requireCount(1...1, of: rest)
+            guard let finger = Int(rest[0]) else {
+                throw input.usageError("The finger number must be between 1 and 10, not \"\(rest[0])\".")
+            }
+            _ = try input.check { try BiometricsSupport.fingerTouch(finger) }
+            return CLIBiometricsAction(step: .touch(finger))
+        default:
+            throw input.usageError("biometrics needs match, nomatch, enroll, unenroll or touch, not \"\(sub)\".")
+        }
+    }
+
+    /// The word for each button on the command line, such as volume-up.
+    static func buttonWord(_ button: HardwareButton) -> String {
+        var word = ""
+        for character in button.rawValue {
+            if character.isUppercase { word += "-" + character.lowercased() } else { word.append(character) }
+        }
+        return word
+    }
+
+    static let button = CLICommandSpec(
+        name: "button",
+        usage: ["button <name>"],
+        summary: "Press a hardware button, such as home, lock or volume-up.",
+        details: [
+            "Android: " + HardwareButtonsSupport.androidButtons.map(buttonWord).joined(separator: ", ") + ".",
+            "iOS: " + HardwareButtonsSupport.iosButtons.map(buttonWord).joined(separator: ", ") + ".",
+            "iOS has no command for these, so SimDeck clicks the Simulator app's menus for the simulator's",
+            "window. That window must be open, and macOS asks once for Accessibility permission.",
+        ]
+    ) { input in
+        try input.requireCount(1...1)
+        let word = input.arguments[0].lowercased()
+        guard let button = HardwareButton.allCases.first(where: { buttonWord($0) == word }) else {
+            throw input.usageError("There's no button called \"\(input.arguments[0])\".")
+        }
+        return CLIButtonAction(button: button)
     }
 }
