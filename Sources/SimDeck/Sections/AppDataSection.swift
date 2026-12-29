@@ -50,11 +50,12 @@ struct AppDataSection: View {
                 confirmingDeleteAll = true
             } label: {
                 Label("Delete all app data…", systemImage: "trash")
+                    .foregroundStyle(.red)
             }
-            .tint(.red)
             .help("Deletes everything the app saved, as if it were freshly installed.")
         }
         .controlSize(.small)
+        .simDeckButtonStyle()
         .disabled(hub.isBusy)
         .confirmationDialog(
             "Delete all data of \(app)?",

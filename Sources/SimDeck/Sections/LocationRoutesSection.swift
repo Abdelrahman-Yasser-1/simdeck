@@ -46,6 +46,7 @@ struct LocationRoutesSection: View {
                         Button("Stop", role: .destructive) { stop() }
                     } else {
                         Button("Start") { start() }
+                            .simDeckProminentButton()
                             .disabled(hub.isBusy || hub.selectedDevice == nil || model.selectedRoute == nil)
                     }
                     Spacer()

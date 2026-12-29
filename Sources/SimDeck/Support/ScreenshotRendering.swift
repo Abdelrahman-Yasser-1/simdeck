@@ -42,9 +42,14 @@ enum ScreenshotRendering {
                 for group in FeatureGroup.allCases {
                     defaults.set(group.rawValue, forKey: "selectedFeatureGroup")
                     let name = group.rawValue.lowercased()
+                    // A sample result on the Capture panel, so the status toast shows up too.
+                    hub.previewStatus(group == .capture
+                        ? .success("Saved \(device.name) screenshot and copied it")
+                        : nil)
                     // The panel as it opens from the menu bar.
                     written.append(try render(PanelView().environment(hub), appearance: appearance,
                                               to: folder.appendingPathComponent("panel-\(name)-\(platform)-\(modeName).png")))
+                    hub.previewStatus(nil)
                     // Every card of the group, without the panel's scroll limit.
                     let cards = FeatureSections()
                         .padding(12)
@@ -58,17 +63,26 @@ enum ScreenshotRendering {
         return written
     }
 
-    /// Draws a SwiftUI view in an off-screen window, so AppKit controls render too.
+    /// Draws a SwiftUI view in a window, over a desktop-like backdrop so glass and
+    /// materials have something to show through. The backdrop and the rounded
+    /// window shape stand in for the desktop and the menu bar window; they aren't
+    /// part of the app.
+    ///
+    /// When `SIMDECK_RENDER_SCREEN` is set (as in CI), the window is put on screen as
+    /// the key window and captured with `screencapture`, so Liquid Glass and materials
+    /// look the way the window server draws them. Otherwise, or if that capture fails,
+    /// the view is drawn off screen, which leaves glass and materials out.
     static func render<V: View>(_ view: V, appearance: NSAppearance.Name, to url: URL) throws -> URL {
-        let hosting = NSHostingView(rootView: view)
+        let hosting = NSHostingView(rootView: RenderBackdrop { view }.environment(\.controlActiveState, .key))
         hosting.appearance = NSAppearance(named: appearance)
-        let window = NSWindow(
+        let window = RenderWindow(
             contentRect: NSRect(x: 0, y: 0, width: 380, height: 600),
             styleMask: [.borderless],
             backing: .buffered,
             defer: false)
         window.appearance = NSAppearance(named: appearance)
         window.backgroundColor = .windowBackgroundColor
+        window.isReleasedWhenClosed = false
         window.contentView = hosting
         // Let SwiftUI lay out and run onAppear/task once.
         settle()
@@ -78,32 +92,127 @@ enum ScreenshotRendering {
         hosting.layoutSubtreeIfNeeded()
         settle()
 
-        // Paint the window background behind the view, as the menu bar window does.
+        defer {
+            window.orderOut(nil)
+            window.close()
+        }
+        if ProcessInfo.processInfo.environment["SIMDECK_RENDER_SCREEN"] != nil {
+            if captureOnScreen(window, to: url) { return url }
+            print("SimDeck render: screencapture failed for \(url.lastPathComponent); drawing it off screen")
+        }
+
         let bounds = hosting.bounds
         guard let rep = hosting.bitmapImageRepForCachingDisplay(in: bounds) else {
             throw CommandError.invalidOutput("Couldn't make an image for \(url.lastPathComponent).")
         }
-        NSGraphicsContext.saveGraphicsState()
-        if let context = NSGraphicsContext(bitmapImageRep: rep) {
-            NSGraphicsContext.current = context
-            hosting.effectiveAppearance.performAsCurrentDrawingAppearance {
-                NSColor.windowBackgroundColor.setFill()
-                bounds.fill()
-            }
-        }
-        NSGraphicsContext.restoreGraphicsState()
         hosting.cacheDisplay(in: bounds, to: rep)
         guard let data = rep.representation(using: .png, properties: [:]) else {
             throw CommandError.invalidOutput("Couldn't encode \(url.lastPathComponent).")
         }
         try data.write(to: url)
-        window.close()
         return url
+    }
+
+    /// Shows the window at the top left of the main screen as the key window (so
+    /// buttons draw as they do in the open menu bar window) and captures just that window.
+    private static func captureOnScreen(_ window: NSWindow, to url: URL) -> Bool {
+        let screen = NSScreen.main?.frame ?? NSRect(x: 0, y: 0, width: 1920, height: 1080)
+        window.setFrameTopLeftPoint(NSPoint(x: screen.minX + 40, y: screen.maxY - 40))
+        window.level = .floating
+        activateRenderProcess()
+        window.makeKeyAndOrderFront(nil)
+        window.orderFrontRegardless()
+        // No text field should show a caret in a screenshot.
+        window.makeFirstResponder(nil)
+        settle()
+        settle()
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+        process.arguments = ["-x", "-o", "-l", String(window.windowNumber), url.path]
+        do {
+            try process.run()
+        } catch {
+            return false
+        }
+        // Don't hang the job if the capture waits on a permission prompt.
+        let deadline = Date().addingTimeInterval(15)
+        while process.isRunning && Date() < deadline {
+            RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+        }
+        if process.isRunning {
+            process.terminate()
+            return false
+        }
+        return process.terminationStatus == 0 && FileManager.default.fileExists(atPath: url.path)
+    }
+
+    /// Asks to make the test process the active app. On a CI runner macOS doesn't grant
+    /// that to a background process, so prominent buttons render grey there instead of in
+    /// the accent colour they have in the open menu bar window.
+    private static func activateRenderProcess() {
+        guard !NSApp.isActive else { return }
+        NSApp.activate()
+        settle()
     }
 
     private static func settle() {
         for _ in 0..<5 {
             RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+        }
+    }
+}
+
+/// A borderless window that draws its controls as active. The test process can't
+/// make itself the active app on a CI runner, so the window also reports itself as
+/// key and main; otherwise glass buttons draw dimmed, as in a background window.
+final class RenderWindow: NSWindow {
+    override var canBecomeKey: Bool { true }
+    override var canBecomeMain: Bool { true }
+    override var isKeyWindow: Bool { true }
+    override var isMainWindow: Bool { true }
+}
+
+/// A stand-in for the desktop and the menu bar window behind the panel in renders:
+/// a soft wallpaper gradient, then the panel in a rounded window with the system
+/// material and a shadow. Only the renderer uses it.
+struct RenderBackdrop<Content: View>: View {
+    @Environment(\.colorScheme) private var colorScheme
+    let content: () -> Content
+
+    init(@ViewBuilder content: @escaping () -> Content) {
+        self.content = content
+    }
+
+    var body: some View {
+        let window = RoundedRectangle(cornerRadius: 18, style: .continuous)
+        content()
+            .background(.regularMaterial, in: window)
+            .clipShape(window)
+            .overlay { window.strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.5) }
+            .shadow(color: .black.opacity(colorScheme == .dark ? 0.5 : 0.18), radius: 18, y: 8)
+            .padding(28)
+            .background { wallpaper }
+    }
+
+    private var wallpaper: some View {
+        let dark = colorScheme == .dark
+        return ZStack {
+            LinearGradient(
+                colors: dark
+                    ? [Color(red: 0.10, green: 0.13, blue: 0.30), Color(red: 0.22, green: 0.11, blue: 0.34), Color(red: 0.05, green: 0.17, blue: 0.22)]
+                    : [Color(red: 0.62, green: 0.73, blue: 0.96), Color(red: 0.88, green: 0.73, blue: 0.91), Color(red: 0.98, green: 0.85, blue: 0.72)],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing)
+            RadialGradient(
+                colors: [(dark ? Color(red: 0.25, green: 0.45, blue: 0.95) : Color.white).opacity(0.45), .clear],
+                center: UnitPoint(x: 0.85, y: 0.12),
+                startRadius: 0,
+                endRadius: 320)
+            RadialGradient(
+                colors: [(dark ? Color(red: 0.75, green: 0.30, blue: 0.55) : Color(red: 0.55, green: 0.65, blue: 1.0)).opacity(0.35), .clear],
+                center: UnitPoint(x: 0.1, y: 0.8),
+                startRadius: 0,
+                endRadius: 360)
         }
     }
 }

@@ -31,6 +31,7 @@ struct SMSSection: View {
                 .lineLimit(1...4)
                 .textFieldStyle(.roundedBorder)
             Button("Send SMS") { sendSMS() }
+                .simDeckProminentButton()
                 .disabled(hub.isBusy || isBlank(message) || isBlank(senderNumber))
             UnavailableNote("It arrives in the emulator's Messages app. Line breaks are sent as spaces.")
         }

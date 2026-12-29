@@ -30,12 +30,26 @@ jobs:
     # macOS minutes cost about 10x Linux on private repos, so this runs on
     # pull requests only, after the cheap Linux job has passed.
     # Intel runners: GitHub's arm64 macOS pool kept cancelling queued jobs for lack of capacity.
+    # macOS 26 with Xcode 26, so the Liquid Glass code paths compile (they need Swift 6.2).
     if: github.event_name == 'pull_request'
     needs: core-linux
-    runs-on: macos-15-intel
+    runs-on: macos-26-intel
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      - name: Select Xcode 26
+        run: |
+          # Use the default Xcode if it's already 26.x; otherwise pick the newest Xcode 26 installed.
+          if ! xcodebuild -version | head -1 | grep -q '^Xcode 26'; then
+            newest="$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1 || true)"
+            if [ -z "$newest" ]; then
+              echo "::error::No Xcode 26 on this runner."
+              ls -d /Applications/Xcode*.app
+              exit 1
+            fi
+            sudo xcode-select -s "$newest/Contents/Developer"
+          fi
+          xcode-select -p
       - name: Toolchain
         run: |
           xcodebuild -version
