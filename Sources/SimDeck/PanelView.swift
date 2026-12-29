@@ -5,9 +5,11 @@ import SwiftUI
 
 /// The menu bar window: header, device chip, target app, the tab bar, then the
 /// picked group's cards. It paints no background of its own, so the menu bar
-/// window's system material (glass on macOS 26) shows through.
+/// window's system material (glass on macOS 26) shows through. It shares the current
+/// device and its messages with the main window.
 struct PanelView: View {
     @Environment(DeviceHub.self) private var hub
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -32,7 +34,10 @@ struct PanelView: View {
         .padding(12)
         .frame(width: 380)
         .animation(.smooth(duration: 0.25), value: hub.status)
-        .onAppear { hub.startPolling() }
+        .onAppear {
+            hub.startPolling()
+            MainWindowOpener.shared.openWindow = openWindow
+        }
     }
 
     /// Room for the cards: up to 560 pt, less on short screens so the whole panel fits.
@@ -52,6 +57,9 @@ struct PanelView: View {
                     .foregroundStyle(.secondary)
             }
             Spacer()
+            SimDeckCircleButton(systemImage: "macwindow", help: "Open the SimDeck window") {
+                SimDeckWindows.showMain(using: openWindow)
+            }
             SimDeckCircleButton(systemImage: "arrow.clockwise", help: "Refresh the device list") {
                 Task { await hub.refresh() }
             }
@@ -113,11 +121,11 @@ struct SimDeckAppGlyph: View {
 /// platform, name and OS, which opens a menu of running devices.
 struct DevicePicker: View {
     @Environment(DeviceHub.self) private var hub
+    @Environment(\.openWindow) private var openWindow
 
     private let chipShape = RoundedRectangle(cornerRadius: 14, style: .continuous)
 
     var body: some View {
-        @Bindable var hub = hub
         VStack(alignment: .leading, spacing: 6) {
             if hub.devices.isEmpty {
                 HStack(alignment: .top, spacing: 10) {
@@ -131,24 +139,17 @@ struct DevicePicker: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .simDeckGlass(in: chipShape)
             } else {
-                Menu {
-                    Picker("Device", selection: $hub.selectedDeviceID) {
-                        ForEach(hub.devices) { device in
-                            Text("\(device.name) · \(device.osVersion)")
-                                .tag(Optional(device.id))
+                HStack(spacing: 8) {
+                    menu
+                    if let device = hub.selectedDevice {
+                        SimDeckCircleButton(
+                            systemImage: "macwindow.on.rectangle",
+                            help: "Open \(device.name) in its own window"
+                        ) {
+                            SimDeckWindows.showDevice(device.id, using: openWindow)
                         }
                     }
-                    .pickerStyle(.inline)
-                    .labelsHidden()
-                } label: {
-                    chip(hub.selectedDevice)
                 }
-                .menuStyle(.button)
-                .buttonStyle(.plain)
-                .menuIndicator(.hidden)
-                .accessibilityLabel("Device")
-                .accessibilityValue(hub.selectedDevice.map { "\($0.name), \($0.osVersion)" } ?? "None picked")
-                .help("Pick the simulator or emulator to work with")
             }
             ForEach(DevicePlatform.allCases, id: \.self) { platform in
                 if let problem = hub.problems[platform] {
@@ -159,6 +160,29 @@ struct DevicePicker: View {
                 }
             }
         }
+    }
+
+    /// The chip: opens a menu of running devices.
+    private var menu: some View {
+        @Bindable var hub = hub
+        return Menu {
+            Picker("Device", selection: $hub.selectedDeviceID) {
+                ForEach(hub.devices) { device in
+                    Text("\(device.name) · \(device.osVersion)")
+                        .tag(Optional(device.id))
+                }
+            }
+            .pickerStyle(.inline)
+            .labelsHidden()
+        } label: {
+            chip(hub.selectedDevice)
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .accessibilityLabel("Device")
+        .accessibilityValue(hub.selectedDevice.map { "\($0.name), \($0.osVersion)" } ?? "None picked")
+        .help("Pick the simulator or emulator to work with")
     }
 
     private func chip(_ device: Device?) -> some View {

@@ -13,7 +13,17 @@ enum ScreenshotRendering {
         Device(id: "emulator-5554", name: "Pixel 8 API 35", osVersion: "Android 15", platform: .android, apiLevel: 35),
     ]
 
-    /// Writes one PNG per panel group and per full group, in light and dark.
+    /// More devices for the window renders, so the sidebar shows both groups with a few rows.
+    static let windowSampleDevices = [
+        Device(id: "A41C77D2-5E0B-4C8A-B1F3-6D2E9F0A1B2C", name: "iPhone 17 Pro", osVersion: "iOS 26.0", platform: .ios),
+        sampleDevices[0],
+        Device(id: "3E9B1D4F-7A62-4F0C-8D15-2B6C9E0F1A3D", name: "iPad Air 11-inch (M3)", osVersion: "iOS 26.0", platform: .ios),
+        sampleDevices[1],
+        Device(id: "emulator-5556", name: "Pixel 9 API 36", osVersion: "Android 16", platform: .android, apiLevel: 36),
+    ]
+
+    /// Writes one PNG per panel group and per full group, in light and dark, then the
+    /// main window and a device's own window.
     /// Returns the files written.
     @discardableResult
     static func renderAll(to folder: URL) throws -> [URL] {
@@ -60,7 +70,94 @@ enum ScreenshotRendering {
                 }
             }
         }
+        written += try renderWindows(to: folder)
         return written
+    }
+
+    /// The main window (iOS picked, light and dark, and with no devices) and an Android
+    /// device's own window (dark), each in a real titled window with its toolbar.
+    static func renderWindows(to folder: URL) throws -> [URL] {
+        let defaults = AppSettings.defaults
+        let tools = (URL(fileURLWithPath: "/usr/bin/xcrun"),
+                     URL(fileURLWithPath: "/Users/me/Library/Android/sdk/platform-tools/adb"))
+        let mainSize = NSSize(width: 1000, height: 680)
+        var written: [URL] = []
+        defaults.set(true, forKey: "onboardingDone")
+
+        for (modeName, appearance, group) in [("light", NSAppearance.Name.aqua, FeatureGroup.device),
+                                               ("dark", NSAppearance.Name.darkAqua, FeatureGroup.app)] {
+            defaults.set(group.rawValue, forKey: "selectedFeatureGroup")
+            let hub = DeviceHub.preview(devices: windowSampleDevices, selected: windowSampleDevices[0].id, tools: tools)
+            written.append(try renderWindow(MainWindowView().environment(hub), size: mainSize, appearance: appearance,
+                                            to: folder.appendingPathComponent("window-main-ios-\(modeName).png")))
+        }
+
+        // No device running: the sidebar's empty state and the checks on the right.
+        let empty = DeviceHub.preview(devices: [], selected: nil, tools: tools)
+        written.append(try renderWindow(MainWindowView().environment(empty), size: mainSize, appearance: .aqua,
+                                        to: folder.appendingPathComponent("window-main-empty-light.png")))
+
+        // An Android device's own window, with a result showing.
+        let android = windowSampleDevices[3]
+        let hub = DeviceHub.preview(devices: windowSampleDevices, selected: windowSampleDevices[0].id, tools: tools)
+        DeviceHub.pinned(to: android.id, parent: hub)
+            .previewStatus(.success("Saved \(android.name) screenshot and copied it"))
+        written.append(try renderWindow(DeviceWindowView(deviceID: android.id).environment(hub),
+                                        size: NSSize(width: 420, height: 760), appearance: .darkAqua,
+                                        to: folder.appendingPathComponent("window-device-android-dark.png")))
+        // The same window after the emulator stopped.
+        let stopped = DeviceHub.preview(devices: [windowSampleDevices[0]], selected: windowSampleDevices[0].id, tools: tools)
+        written.append(try renderWindow(DeviceWindowView(deviceID: android.id).environment(stopped),
+                                        size: NSSize(width: 420, height: 520), appearance: .darkAqua,
+                                        to: folder.appendingPathComponent("window-device-stopped-dark.png")))
+        defaults.set(FeatureGroup.capture.rawValue, forKey: "selectedFeatureGroup")
+        return written
+    }
+
+    /// Draws a SwiftUI view as a real titled window, with its title and toolbar, over a
+    /// wallpaper window so the sidebar's material has something to show through.
+    static func renderWindow<V: View>(_ view: V, size: NSSize, appearance: NSAppearance.Name, to url: URL) throws -> URL {
+        let hosting = NSHostingView(rootView: view.environment(\.controlActiveState, .key))
+        hosting.appearance = NSAppearance(named: appearance)
+        hosting.sceneBridgingOptions = [.title, .toolbars]
+        let window = RenderWindow(
+            contentRect: NSRect(origin: .zero, size: size),
+            styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+            backing: .buffered,
+            defer: false)
+        window.appearance = NSAppearance(named: appearance)
+        window.isReleasedWhenClosed = false
+        window.contentView = hosting
+        window.setContentSize(size)
+        settle()
+
+        let wallpaper = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: size.width + 160, height: size.height + 200),
+            styleMask: [.borderless],
+            backing: .buffered,
+            defer: false)
+        wallpaper.isReleasedWhenClosed = false
+        let wallpaperView = NSHostingView(rootView: RenderWallpaper())
+        wallpaperView.appearance = NSAppearance(named: appearance)
+        wallpaper.contentView = wallpaperView
+
+        defer {
+            window.orderOut(nil)
+            window.close()
+            wallpaper.orderOut(nil)
+            wallpaper.close()
+        }
+        if ProcessInfo.processInfo.environment["SIMDECK_RENDER_SCREEN"] != nil {
+            let screen = NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1920, height: 1080)
+            print("SimDeck render: screen \(screen) for \(url.lastPathComponent)")
+            wallpaper.setFrameTopLeftPoint(NSPoint(x: screen.minX, y: screen.maxY))
+            wallpaper.level = .floating
+            wallpaper.orderFrontRegardless()
+            let above = NSWindow.Level(rawValue: NSWindow.Level.floating.rawValue + 1)
+            if captureOnScreen(window, to: url, level: above) { return url }
+            print("SimDeck render: screencapture failed for \(url.lastPathComponent); drawing it off screen")
+        }
+        return try drawOffScreen(hosting, to: url)
     }
 
     /// Draws a SwiftUI view in a window, over a desktop-like backdrop so glass and
@@ -101,6 +198,11 @@ enum ScreenshotRendering {
             print("SimDeck render: screencapture failed for \(url.lastPathComponent); drawing it off screen")
         }
 
+        return try drawOffScreen(hosting, to: url)
+    }
+
+    /// Draws the view without the window server, which leaves glass and materials out.
+    private static func drawOffScreen(_ hosting: NSView, to url: URL) throws -> URL {
         let bounds = hosting.bounds
         guard let rep = hosting.bitmapImageRepForCachingDisplay(in: bounds) else {
             throw CommandError.invalidOutput("Couldn't make an image for \(url.lastPathComponent).")
@@ -115,10 +217,10 @@ enum ScreenshotRendering {
 
     /// Shows the window at the top left of the main screen as the key window (so
     /// buttons draw as they do in the open menu bar window) and captures just that window.
-    private static func captureOnScreen(_ window: NSWindow, to url: URL) -> Bool {
+    private static func captureOnScreen(_ window: NSWindow, to url: URL, level: NSWindow.Level = .floating) -> Bool {
         let screen = NSScreen.main?.frame ?? NSRect(x: 0, y: 0, width: 1920, height: 1080)
         window.setFrameTopLeftPoint(NSPoint(x: screen.minX + 40, y: screen.maxY - 40))
-        window.level = .floating
+        window.level = level
         activateRenderProcess()
         window.makeKeyAndOrderFront(nil)
         window.orderFrontRegardless()
@@ -191,10 +293,15 @@ struct RenderBackdrop<Content: View>: View {
             .overlay { window.strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.5) }
             .shadow(color: .black.opacity(colorScheme == .dark ? 0.5 : 0.18), radius: 18, y: 8)
             .padding(28)
-            .background { wallpaper }
+            .background { RenderWallpaper() }
     }
+}
 
-    private var wallpaper: some View {
+/// The soft gradient "desktop" behind renders.
+struct RenderWallpaper: View {
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
         let dark = colorScheme == .dark
         return ZStack {
             LinearGradient(
