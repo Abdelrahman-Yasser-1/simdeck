@@ -47,9 +47,10 @@ final one before the first public release.
    git push origin v0.2.0
    ```
 3. The **Release** workflow (`.github/workflows/release.yml`) builds the app and DMG on
-   macOS 15, uploads the DMG as a build artifact and creates the GitHub release
-   `v0.2.0` with the DMG attached and notes made from the merged pull requests.
-   It stops if the tag doesn't match `VERSION`.
+   macOS 26 with Xcode 26 (so the Liquid Glass look is built in), uploads the DMG as a
+   build artifact and creates the GitHub release `v0.2.0` with the DMG attached and notes
+   made from the merged pull requests. Versions starting with 0 and tags with a suffix,
+   such as `v1.0.0-beta.1`, are marked as pre-releases. It stops if the tag doesn't match `VERSION`.
 
 To try a build without releasing, run the workflow by hand: **Actions › Release › Run workflow**.
 The DMG is attached to the run as an artifact.

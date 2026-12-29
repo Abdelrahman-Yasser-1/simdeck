@@ -20,7 +20,9 @@ permissions:
 jobs:
   build:
     name: Build app and DMG
-    runs-on: macos-15
+    # macOS 26 with Xcode 26, so the Liquid Glass code path is compiled in.
+    # Intel runner: the arm64 pool kept cancelling jobs; the build is universal either way.
+    runs-on: macos-26-intel
     timeout-minutes: 45
     env:
       # Secrets can't be read in `if:`, so they're mapped to env vars first.
@@ -95,10 +97,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           DMG_PATH: ${{ steps.dmg.outputs.path }}
         run: |
+          # 0.x versions and tags with a suffix (v1.0.0-beta.1) are marked as pre-releases.
+          prerelease=()
+          if [[ "$GITHUB_REF_NAME" == v0.* || "$GITHUB_REF_NAME" == *-* ]]; then
+            prerelease=(--prerelease)
+          fi
           gh release create "$GITHUB_REF_NAME" "$DMG_PATH" \
             --title "SimDeck ${GITHUB_REF_NAME#v}" \
             --generate-notes \
-            --verify-tag
+            --verify-tag \
+            "${prerelease[@]}"
 
       - name: Remove the signing keychain
         if: always() && env.SIGN_IDENTITY != '' && env.DEVELOPER_ID_P12_BASE64 != ''
