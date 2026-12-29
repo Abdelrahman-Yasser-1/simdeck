@@ -5,10 +5,13 @@ import Foundation
 public struct Command: Sendable, Equatable, CustomStringConvertible {
     public var executable: URL
     public var arguments: [String]
+    /// Bytes written to the process's standard input, such as text for `simctl pbcopy`.
+    public var input: Data?
 
-    public init(executable: URL, arguments: [String]) {
+    public init(executable: URL, arguments: [String], input: Data? = nil) {
         self.executable = executable
         self.arguments = arguments
+        self.input = input
     }
 
     public var description: String {

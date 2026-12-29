@@ -26,7 +26,12 @@ final class ProcessRunningCommand: RunningCommand, @unchecked Sendable {
     init(_ command: Command) throws {
         process.executableURL = command.executable
         process.arguments = command.arguments
-        process.standardInput = FileHandle.nullDevice
+        let inputPipe = command.input.map { _ in Pipe() }
+        if let inputPipe {
+            process.standardInput = inputPipe
+        } else {
+            process.standardInput = FileHandle.nullDevice
+        }
         let out = Pipe()
         let err = Pipe()
         process.standardOutput = out
@@ -47,6 +52,13 @@ final class ProcessRunningCommand: RunningCommand, @unchecked Sendable {
         // Close our copies of the write ends so readers see end-of-file when the child exits.
         try? out.fileHandleForWriting.close()
         try? err.fileHandleForWriting.close()
+        if let inputPipe, let input = command.input {
+            try? inputPipe.fileHandleForReading.close()
+            DispatchQueue.global(qos: .userInitiated).async {
+                try? inputPipe.fileHandleForWriting.write(contentsOf: input)
+                try? inputPipe.fileHandleForWriting.close()
+            }
+        }
     }
 
     private func pump(_ handle: FileHandle, isStdout: Bool) {

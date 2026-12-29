@@ -43,6 +43,12 @@ import Testing
         #expect(ok.exitCode == 3)
     }
 
+    @Test func realRunnerSendsStandardInput() async throws {
+        let result = try await ProcessCommandRunner().run(
+            Command(executable: URL(fileURLWithPath: "/bin/cat"), arguments: [], input: Data("123456".utf8)))
+        #expect(result.stdoutText == "123456")
+    }
+
     @Test func realRunnerInterruptStopsLongCommands() async throws {
         let runner = ProcessCommandRunner()
         let running = try runner.launch(Command(executable: URL(fileURLWithPath: "/bin/sh"), arguments: ["-c", "trap 'echo stopped; exit 0' INT; while true; do sleep 0.1; done"]))
