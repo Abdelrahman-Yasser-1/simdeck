@@ -126,7 +126,7 @@ jobs:
 
   android:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
     defaults:
       run:
         shell: bash
@@ -147,12 +147,16 @@ jobs:
         run: |
           set -e
           export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          ls -la /dev/kvm || true
+          emulator -accel-check || true
           nohup emulator -avd shake -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot > /tmp/emu.log 2>&1 &
-          adb wait-for-device
+          timeout 300 adb wait-for-device || { echo "no device after 5 minutes"; tail -80 /tmp/emu.log; exit 1; }
+          BOOTED=0
           for i in $(seq 1 180); do
-            [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && break
+            if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then BOOTED=1; break; fi
             sleep 2
           done
+          echo "booted=$BOOTED"; tail -20 /tmp/emu.log
           adb devices -l
           emulator -version | head -2
       - name: Sensor console
