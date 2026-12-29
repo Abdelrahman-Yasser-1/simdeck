@@ -68,13 +68,14 @@ enum ScreenshotRendering {
     /// window shape stand in for the desktop and the menu bar window; they aren't
     /// part of the app.
     ///
-    /// When `SIMDECK_RENDER_SCREEN` is set, the window is also put on screen and
-    /// captured with `screencapture`, which includes Liquid Glass and materials the
-    /// way the window server draws them. That copy is written with a `screen-` prefix.
+    /// When `SIMDECK_RENDER_SCREEN` is set (as in CI), the window is put on screen as
+    /// the key window and captured with `screencapture`, so Liquid Glass and materials
+    /// look the way the window server draws them. Otherwise, or if that capture fails,
+    /// the view is drawn off screen, which leaves glass and materials out.
     static func render<V: View>(_ view: V, appearance: NSAppearance.Name, to url: URL) throws -> URL {
         let hosting = NSHostingView(rootView: RenderBackdrop { view })
         hosting.appearance = NSAppearance(named: appearance)
-        let window = NSWindow(
+        let window = RenderWindow(
             contentRect: NSRect(x: 0, y: 0, width: 380, height: 600),
             styleMask: [.borderless],
             backing: .buffered,
@@ -91,6 +92,15 @@ enum ScreenshotRendering {
         hosting.layoutSubtreeIfNeeded()
         settle()
 
+        defer {
+            window.orderOut(nil)
+            window.close()
+        }
+        if ProcessInfo.processInfo.environment["SIMDECK_RENDER_SCREEN"] != nil {
+            if captureOnScreen(window, to: url) { return url }
+            print("SimDeck render: screencapture failed for \(url.lastPathComponent); drawing it off screen")
+        }
+
         let bounds = hosting.bounds
         guard let rep = hosting.bitmapImageRepForCachingDisplay(in: bounds) else {
             throw CommandError.invalidOutput("Couldn't make an image for \(url.lastPathComponent).")
@@ -100,27 +110,26 @@ enum ScreenshotRendering {
             throw CommandError.invalidOutput("Couldn't encode \(url.lastPathComponent).")
         }
         try data.write(to: url)
-
-        if ProcessInfo.processInfo.environment["SIMDECK_RENDER_SCREEN"] != nil {
-            let screenURL = url.deletingLastPathComponent()
-                .appendingPathComponent("screen-" + url.lastPathComponent)
-            if !captureOnScreen(window, to: screenURL) {
-                print("SimDeck render: screencapture didn't write \(screenURL.lastPathComponent)")
-            }
-        }
-        window.orderOut(nil)
-        window.close()
         return url
     }
 
-    /// Shows the window at the top left of the main screen and captures just that window.
+    /// Shows the window at the top left of the main screen as the key window (so
+    /// buttons draw as they do in the open menu bar window) and captures just that window.
     private static func captureOnScreen(_ window: NSWindow, to url: URL) -> Bool {
         let screen = NSScreen.main?.frame ?? NSRect(x: 0, y: 0, width: 1920, height: 1080)
         window.setFrameTopLeftPoint(NSPoint(x: screen.minX + 40, y: screen.maxY - 40))
         window.level = .floating
+        if NSApp.activationPolicy() == .prohibited {
+            NSApp.setActivationPolicy(.accessory)
+        }
+        NSApp.activate()
+        window.makeKeyAndOrderFront(nil)
         window.orderFrontRegardless()
         settle()
         settle()
+        if !window.isKeyWindow {
+            print("SimDeck render: \(url.lastPathComponent) was captured while not the key window")
+        }
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
         process.arguments = ["-x", "-o", "-l", String(window.windowNumber), url.path]
@@ -146,6 +155,12 @@ enum ScreenshotRendering {
             RunLoop.current.run(until: Date().addingTimeInterval(0.1))
         }
     }
+}
+
+/// A borderless window that can still become key, so controls draw as active.
+final class RenderWindow: NSWindow {
+    override var canBecomeKey: Bool { true }
+    override var canBecomeMain: Bool { true }
 }
 
 /// A stand-in for the desktop and the menu bar window behind the panel in renders:

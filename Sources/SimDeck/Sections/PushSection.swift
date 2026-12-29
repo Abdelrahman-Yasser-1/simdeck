@@ -69,12 +69,12 @@ struct PushSection: View {
             .font(.system(.caption, design: .monospaced))
             .autocorrectionDisabled()
             .scrollContentBackground(.hidden)
-            .padding(4)
+            .padding(6)
             .frame(height: 110)
-            .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 6))
+            .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: 6)
-                    .stroke(Color.secondary.opacity(0.3), lineWidth: 1))
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .strokeBorder(Color.secondary.opacity(0.25), lineWidth: 1))
 
         validationLine
 
