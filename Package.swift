@@ -26,5 +26,11 @@ let package = Package(
         .executableTarget(name: "SimDeckCtl", dependencies: ["SimDeckCommandLine"]),
         .testTarget(name: "SimDeckCoreTests", dependencies: ["SimDeckCore"]),
         .testTarget(name: "SimDeckCommandLineTests", dependencies: ["SimDeckCommandLine", "SimDeckCore"]),
+        // Renders the app's panel to PNGs on a Mac (only when SIMDECK_RENDER_DIR is set).
+        .testTarget(
+            name: "SimDeckAppTests",
+            dependencies: ["SimDeck", "SimDeckCore"],
+            swiftSettings: [.swiftLanguageMode(.v5)]
+        ),
     ]
 )

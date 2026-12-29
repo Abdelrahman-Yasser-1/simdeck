@@ -1,0 +1,26 @@
+name: Screenshots
+
+# Renders the panel to PNGs with sample devices and uploads them as an artifact.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['shots/**']
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Render
+        env:
+          SIMDECK_RENDER_DIR: ${{ github.workspace }}/shots
+        run: swift test --filter RenderScreenshotsTests
+      - uses: actions/upload-artifact@v4
+        with:
+          name: simdeck-screenshots
+          path: shots/*.png
+          if-no-files-found: error
