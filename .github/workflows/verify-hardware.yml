@@ -154,6 +154,23 @@ jobs:
           $A emu finger touch abc; echo "touch abc exit=$?"
           $A emu finger bogus; echo "finger bogus exit=$?"
           $A shell dumpsys fingerprint | head -20
+      - name: Rotate and volume, closer look
+        run: |
+          set +e
+          A="timeout 40 $ANDROID_HOME/platform-tools/adb"
+          rot() { echo "--- $1"; $A shell settings get system accelerometer_rotation; $A shell settings get system user_rotation; $A shell dumpsys input | grep -i -E "SurfaceOrientation|orientation=" | head -3; $A shell dumpsys window displays | grep -i -E "mRotation|rotation=" | head -3; $A shell wm size; $A shell dumpsys display | grep -E "mCurrentOrientation|orientation" | head -2; $A emu sensor get acceleration; }
+          vol() { echo "--- $1"; $A shell cmd media_session volume --stream 3 --get 2>&1 | tail -1; $A shell cmd media_session volume --stream 2 --get 2>&1 | tail -1; }
+          rot start
+          $A emu rotate; echo "rotate exit=$?"; sleep 5; rot after-rotate-1
+          $A emu rotate; echo "rotate exit=$?"; sleep 5; rot after-rotate-2
+          $A emu rotate; $A emu rotate; sleep 5; rot after-rotate-4
+          $A shell settings put system accelerometer_rotation 1; sleep 2
+          $A emu rotate; echo "rotate (auto-rotate on) exit=$?"; sleep 5; rot after-rotate-autorotate
+          $A emu rotate; $A emu rotate; $A emu rotate; sleep 4; rot back
+          vol start
+          for i in 1 2 3; do $A shell input keyevent 24; echo "volup exit=$?"; sleep 2; vol after-up-$i; done
+          for i in 1 2; do $A shell input keyevent 25; echo "voldown exit=$?"; sleep 2; vol after-down-$i; done
+          $A emu finger touch 1; $A emu finger touch 1; echo "double touch exit=$?"; $A emu finger remove; $A emu finger remove; echo "double remove exit=$?"
       - name: Keys and rotate
         run: |
           set +e
