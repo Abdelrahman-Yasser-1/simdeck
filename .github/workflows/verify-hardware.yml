@@ -30,10 +30,9 @@ jobs:
           TOUCH=$(xcrun simctl create "HW Touch" com.apple.CoreSimulator.SimDeviceType.iPhone-SE-3rd-generation "$RT")
           echo "FACE=$FACE" >> $GITHUB_ENV
           echo "TOUCH=$TOUCH" >> $GITHUB_ENV
-          xcrun simctl boot "$FACE"
-          xcrun simctl boot "$TOUCH"
-          xcrun simctl bootstatus "$FACE" -b
-          xcrun simctl bootstatus "$TOUCH" -b
+          for U in "$FACE" "$TOUCH"; do
+            for try in 1 2 3; do xcrun simctl bootstatus "$U" -b && break; echo "boot try $try failed"; sleep 10; done
+          done
           xcrun simctl list devices booted
       - name: Simulator.app menu presses go to the named window
         timeout-minutes: 20
