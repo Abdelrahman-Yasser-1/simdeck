@@ -442,3 +442,56 @@ public struct CLIShakeAction: CLIAction, Equatable {
         return CLIOutput(text: message.hasSuffix(".") ? message : message + ".", deviceID: device.id)
     }
 }
+
+// MARK: - Fingerprint and Face ID
+
+public struct CLIBiometricsAction: CLIAction, Equatable {
+    public enum Step: Equatable, Sendable {
+        /// iOS: a matching (true) or wrong (false) face or finger; nil kind means guess from the model.
+        case match(Bool, BiometricKind?)
+        /// iOS: turn enrollment on or off.
+        case enroll(Bool)
+        /// Android: tap the sensor with finger 1–10.
+        case touch(Int)
+    }
+
+    public var step: Step
+    public init(step: Step) { self.step = step }
+
+    public func run(_ context: CLIContext) async throws -> CLIOutput {
+        let (device, controller) = try await context.resolve((any BiometricsCapable).self) {
+            "\($0.name) has no fingerprint or Face ID to fake."
+        }
+        let text: String
+        switch step {
+        case .match(let matching, let picked):
+            let kind = picked ?? BiometricKind.guess(forDeviceName: device.name)
+            try await controller.sendBiometricMatch(matching, kind: kind, on: device)
+            let thing = kind == .faceID ? "face" : "finger"
+            text = "Sent a \(matching ? "matching" : "wrong") \(thing) (\(kind.displayName)) to \(device.name)."
+        case .enroll(let enrolled):
+            try await controller.setBiometricEnrollment(enrolled, on: device)
+            text = enrolled ? "Turned on Face ID / Touch ID enrollment on \(device.name)."
+                : "Turned off Face ID / Touch ID enrollment on \(device.name)."
+        case .touch(let finger):
+            try await controller.touchFingerprint(finger: finger, on: device)
+            text = "Touched the fingerprint sensor of \(device.name) with finger \(finger)."
+        }
+        return CLIOutput(text: text, deviceID: device.id)
+    }
+}
+
+// MARK: - Hardware buttons
+
+public struct CLIButtonAction: CLIAction, Equatable {
+    public var button: HardwareButton
+    public init(button: HardwareButton) { self.button = button }
+
+    public func run(_ context: CLIContext) async throws -> CLIOutput {
+        let (device, controller) = try await context.resolve((any HardwareButtonsCapable).self) {
+            "\($0.name)'s buttons can't be pressed from here."
+        }
+        try await controller.pressHardwareButton(button, on: device)
+        return CLIOutput(text: "Pressed \(button.displayName) on \(device.name).", deviceID: device.id)
+    }
+}

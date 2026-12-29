@@ -70,6 +70,8 @@ struct FeatureCards: View {
             case .hardware:
                 // Physical things done to the device: shake, buttons, fingerprint and Face ID.
                 ShakeSection()
+                HardwareButtonsSection()
+                BiometricsSection()
             }
         }
     }

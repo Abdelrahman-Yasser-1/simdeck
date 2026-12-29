@@ -108,6 +108,8 @@ $icon_plist
     <true/>
     <key>NSHighResolutionCapable</key>
     <true/>
+    <key>NSAppleEventsUsageDescription</key>
+    <string>SimDeck presses the Simulator app's Home, Lock, volume and rotate menu items for you.</string>
     <key>NSHumanReadableCopyright</key>
     <string>Copyright © $YEAR Abdelrahman Yasser</string>
 </dict>
@@ -121,7 +123,7 @@ if [[ -n "$SIGN_IDENTITY" ]]; then
     # Developer ID: sign inside out, with the hardened runtime and a secure timestamp,
     # which notarization requires.
     codesign --force --options runtime --timestamp --sign "$SIGN_IDENTITY" "$CONTENTS/Helpers/simdeckctl"
-    codesign --force --options runtime --timestamp --sign "$SIGN_IDENTITY" "$APP"
+    codesign --force --options runtime --timestamp --entitlements "$ROOT/scripts/SimDeck.entitlements" --sign "$SIGN_IDENTITY" "$APP"
 else
     # Ad hoc: no Apple account needed. Gatekeeper asks the user to confirm the first launch.
     codesign --force --sign - "$CONTENTS/Helpers/simdeckctl"
