@@ -62,6 +62,8 @@ struct FeatureCards: View {
                 BatterySection()
                 SMSSection()
                 PhoneCallSection()
+                BiometricsSection()
+                HardwareButtonsSection()
                 SnapshotsSection()
             case .design:
                 DesignOverlaySection()
