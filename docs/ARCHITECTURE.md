@@ -37,3 +37,8 @@ Rules:
 
 - Linux: builds everything and runs the engine tests in `swift:6.1-noble`.
 - macOS (pull requests only): builds the app in release mode and runs the tests.
+
+## Shipping
+
+`scripts/build-app.sh` and `scripts/make-dmg.sh` turn the package into `SimDeck.app` and a DMG;
+`.github/workflows/release.yml` runs them on tags. See [RELEASING.md](RELEASING.md).
