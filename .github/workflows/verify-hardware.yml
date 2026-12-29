@@ -53,8 +53,11 @@ jobs:
           echo "##### bad udid"
           xcrun simctl spawn 00000000-0000-0000-0000-000000000000 notifyutil -p com.apple.BiometricKit_Sim.pearl.match; echo "bad udid exit=$?"
       - name: Simulator.app menus through System Events
+        timeout-minutes: 6
+        continue-on-error: true
         run: |
           set +e
+          osascript() { perl -e 'alarm shift; exec @ARGV' 40 /usr/bin/osascript "$@"; }
           open -a Simulator
           sleep 25
           osascript -e 'tell application "System Events" to get name of every window of process "Simulator"'; echo "windows exit=$?"
@@ -66,8 +69,13 @@ jobs:
           echo "===== Features submenus"
           osascript -e 'tell application "System Events" to tell process "Simulator" to get name of every menu item of menu 1 of (every menu item of menu 1 of menu bar item "Features" of menu bar 1 whose name contains "ID")'; echo "exit=$?"
       - name: Simulator.app Lock, Home, Rotate with argv (window by name)
+        timeout-minutes: 10
+        continue-on-error: true
         run: |
           set +e
+          osascript() { perl -e 'alarm shift; exec @ARGV' 40 /usr/bin/osascript "$@"; }
+          echo "----- TCC (if readable)"; sudo sqlite3 "/Library/Application Support/com.apple.TCC/TCC.db" "select service,client,auth_value from access" 2>&1 | head -40
+          sqlite3 "$HOME/Library/Application Support/com.apple.TCC/TCC.db" "select service,client,auth_value from access" 2>&1 | head -40
           cat > /tmp/press.applescript <<'EOF'
           on run argv
             set deviceName to item 1 of argv
@@ -103,7 +111,7 @@ jobs:
 
   android:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 50
     steps:
       - name: KVM
         run: |
@@ -117,21 +125,23 @@ jobs:
           $SDKM "emulator" "platform-tools" "system-images;android-34;google_apis;x86_64" >/dev/null
           echo no | $ANDROID_HOME/cmdline-tools/latest/bin/avdmanager create avd -n hw -k "system-images;android-34;google_apis;x86_64" -d pixel_6
           nohup $ANDROID_HOME/emulator/emulator -avd hw -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot > /tmp/emu.log 2>&1 &
-          $ANDROID_HOME/platform-tools/adb wait-for-device
+          sleep 30; echo "----- emulator log so far"; cat /tmp/emu.log; ls -la /dev/kvm; $ANDROID_HOME/emulator/emulator -accel-check
+          timeout 600 $ANDROID_HOME/platform-tools/adb wait-for-device || { echo "----- never came up"; cat /tmp/emu.log; exit 1; }
           for i in $(seq 1 120); do
             [ "$($ANDROID_HOME/platform-tools/adb shell getprop sys.boot_completed | tr -d '\r')" = "1" ] && break; sleep 3
           done
           $ANDROID_HOME/platform-tools/adb devices -l
+          tail -20 /tmp/emu.log
           sleep 20
       - name: Console help
         run: |
           set +e
-          A=$ANDROID_HOME/platform-tools/adb
+          A="timeout 40 $ANDROID_HOME/platform-tools/adb"
           for h in "" finger rotate sensor fold posture; do echo "===== emu help $h"; $A emu help $h; echo "exit=$?"; done
       - name: Fingerprint
         run: |
           set +e
-          A=$ANDROID_HOME/platform-tools/adb
+          A="timeout 40 $ANDROID_HOME/platform-tools/adb"
           for id in 1 2 10; do $A emu finger touch $id; echo "touch $id exit=$?"; $A emu finger remove; echo "remove exit=$?"; done
           $A emu finger touch 11; echo "touch 11 exit=$?"
           $A emu finger touch 0; echo "touch 0 exit=$?"
@@ -141,7 +151,7 @@ jobs:
       - name: Keys and rotate
         run: |
           set +e
-          A=$ANDROID_HOME/platform-tools/adb
+          A="timeout 40 $ANDROID_HOME/platform-tools/adb"
           state() { echo "--- $1"; $A shell dumpsys power | grep -E "mWakefulness=" ; $A shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity" | head -2; $A shell dumpsys window | grep -E "mCurrentRotation|mRotation=" | head -2; $A shell cmd media_session volume --stream 3 --get 2>&1 | tail -1; $A shell dumpsys window | grep -E "mCurrentFocus" | head -1; }
           state start
           $A shell am start -a android.settings.SETTINGS >/dev/null; sleep 3; state settings-open
