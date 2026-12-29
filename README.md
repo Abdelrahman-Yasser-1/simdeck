@@ -27,10 +27,6 @@ in your app.
 | Design overlay and grid with rulers | yes | yes |
 | `simdeckctl` command line tool | yes | yes |
 
-More cards are on the way: screen recording, framed screenshots, push notifications,
-permissions, clean status bar, accessibility, language and region, app install,
-GPS routes and fake phone calls.
-
 ## Install
 
 1. Download the latest `SimDeck-<version>.dmg` from [Releases](https://github.com/Abdelrahman-Yasser-1/simdeck/releases).
@@ -54,7 +50,10 @@ The app also carries `simdeckctl`, at `SimDeck.app/Contents/Helpers/simdeckctl`.
 
 ## Run from source
 
-Needs Xcode 16 or later.
+**Step-by-step guide:** [docs/RUN-ON-YOUR-MAC.md](docs/RUN-ON-YOUR-MAC.md) covers what to install,
+cloning, running from Terminal or Xcode, permissions, a test checklist for every card and common problems.
+
+Needs Xcode 16 or later; Xcode 26 builds the Liquid Glass look (shown on macOS 26).
 
 ```sh
 swift run SimDeck
