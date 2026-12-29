@@ -24,6 +24,7 @@ struct DeepLinksSection: View {
                     .textFieldStyle(.roundedBorder)
                     .onSubmit { open(quickURL) }
                 Button("Open") { open(quickURL) }
+                    .simDeckProminentButton()
                     .disabled(hub.isBusy || quickURL.trimmingCharacters(in: .whitespaces).isEmpty)
             }
 

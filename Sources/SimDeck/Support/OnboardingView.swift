@@ -16,10 +16,16 @@ struct OnboardingView: View {
     }
 
     private var card: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Label("Welcome to SimDeck", systemImage: "hand.wave")
-                .font(.headline)
-            UnavailableNote("You need Xcode for iOS simulators, Android Studio for emulators, or both.")
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top, spacing: 10) {
+                SimDeckIconTile(systemImage: "hand.wave.fill", color: .orange, size: 30)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Welcome to SimDeck")
+                        .font(.system(size: 13, weight: .semibold))
+                        .accessibilityAddTraits(.isHeader)
+                    UnavailableNote("You need Xcode for iOS simulators, Android Studio for emulators, or both.")
+                }
+            }
 
             OnboardingCheck(
                 title: "Xcode tools for iOS",
@@ -34,25 +40,29 @@ struct OnboardingView: View {
                 isOK: !hub.devices.isEmpty,
                 fix: "Boot a simulator from Xcode › Open Developer Tool › Simulator, or an emulator from Android Studio's Device Manager.")
 
-            HStack(spacing: 12) {
+            HStack(spacing: 8) {
                 SettingsLink {
-                    Text("Tools somewhere else? Open Settings")
+                    Text("Tools elsewhere? Settings")
                 }
                 .buttonStyle(.link)
-                Spacer()
+                .help("Tools somewhere else? Set their paths in Settings")
+                Spacer(minLength: 4)
                 Button("Check again") {
                     Task { await hub.refresh() }
                 }
-                .buttonStyle(.borderless)
+                .simDeckButtonStyle()
                 Button("Done") {
                     onboardingDone = true
                 }
+                .simDeckProminentButton()
             }
             .font(.callout)
+            .controlSize(.small)
         }
-        .padding(10)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.accentColor.opacity(0.10), in: RoundedRectangle(cornerRadius: 8))
+        .simDeckCard(tint: Color.accentColor.opacity(0.10))
     }
 
     private var iosToolsOK: Bool {
@@ -72,7 +82,7 @@ private struct OnboardingCheck: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Image(systemName: isOK ? "checkmark.circle.fill" : "exclamationmark.circle")
+            Image(systemName: isOK ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
                 .foregroundStyle(isOK ? Color.green : Color.orange)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.callout)

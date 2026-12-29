@@ -14,6 +14,7 @@ struct ScreenshotSection: View {
         SectionCard(title: "Screenshot", systemImage: "camera") {
             HStack(spacing: 8) {
                 Button("Take screenshot", action: takeScreenshot)
+                    .simDeckProminentButton()
                     .disabled(hub.isBusy || hub.selectedDevice == nil)
                 Spacer(minLength: 4)
                 Toggle("Copy to clipboard", isOn: $copyToClipboard)

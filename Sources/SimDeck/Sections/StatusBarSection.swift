@@ -10,6 +10,7 @@ struct StatusBarSection: View {
         SectionCard(title: "Status bar", systemImage: "battery.100") {
             HStack(spacing: 8) {
                 Button("Clean (9:41)", action: clean)
+                    .simDeckProminentButton()
                     .help("Shows 9:41, full signal and a full battery, ready for store screenshots")
                 Button("Reset", action: reset)
                     .help("Puts the real status bar back")

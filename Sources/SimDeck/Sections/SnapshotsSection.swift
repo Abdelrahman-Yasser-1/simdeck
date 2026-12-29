@@ -49,6 +49,7 @@ struct SnapshotsSection: View {
                     .textFieldStyle(.roundedBorder)
                     .onSubmit(saveTapped)
                 Button("Save snapshot", action: saveTapped)
+                    .simDeckProminentButton()
             }
             .confirmationDialog(
                 "Replace the snapshot \"\(newName.trimmingCharacters(in: .whitespacesAndNewlines))\"?",

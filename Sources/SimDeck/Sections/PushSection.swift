@@ -86,6 +86,7 @@ struct PushSection: View {
                 .truncationMode(.middle)
             Spacer()
             Button("Send") { send() }
+                .simDeckProminentButton()
                 .disabled(hub.isBusy || !isValid || trimmedBundleID.isEmpty)
         }
 

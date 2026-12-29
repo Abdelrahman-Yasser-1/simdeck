@@ -18,6 +18,7 @@ struct FramedScreenshotSection: View {
         SectionCard(title: "Framed screenshot", systemImage: "iphone.gen3") {
             HStack(spacing: 8) {
                 Button("Frame a new screenshot", action: frameNewScreenshot)
+                    .simDeckProminentButton()
                     .disabled(hub.isBusy || hub.selectedDevice == nil)
                 Button("Frame an image…", action: frameImage)
                     .disabled(hub.isBusy)

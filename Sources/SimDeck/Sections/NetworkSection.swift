@@ -32,6 +32,7 @@ struct NetworkSection: View {
                 }
                 .labelsHidden()
                 Button("Apply") { apply(profile) }
+                    .simDeckProminentButton()
             }
             UnavailableNote(profile.detail)
             HStack {

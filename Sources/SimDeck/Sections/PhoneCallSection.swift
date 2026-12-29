@@ -30,6 +30,7 @@ struct PhoneCallSection: View {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
                     Button("Call the emulator") { run(.call, label: "Calling the emulator…") }
+                        .simDeckProminentButton()
                     Button("Hang up") { run(.cancel, label: "Hanging up…") }
                 }
                 HStack(spacing: 6) {

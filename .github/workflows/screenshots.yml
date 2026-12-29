@@ -1,7 +1,8 @@
 name: Screenshots
 
-# Renders the panel to PNGs with sample devices, uploads them as an artifact,
-# and pushes them to the `screenshots-output` branch so they can be viewed on GitHub.
+# Renders the panel to PNGs with sample devices on macOS 26 (so Liquid Glass renders),
+# uploads them as an artifact, and pushes them to a per-branch output branch,
+# `screenshots-output-<branch with / as ->`, so they can be viewed on GitHub.
 on:
   workflow_dispatch:
   push:
@@ -12,31 +13,52 @@ permissions:
 
 jobs:
   render:
-    runs-on: macos-15-intel
+    runs-on: macos-26-intel
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      - name: Select Xcode 26
+        run: |
+          # Use the default Xcode if it's already 26.x; otherwise pick the newest Xcode 26 installed.
+          if ! xcodebuild -version | head -1 | grep -q '^Xcode 26'; then
+            newest="$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1 || true)"
+            if [ -z "$newest" ]; then
+              echo "::error::No Xcode 26 on this runner."
+              ls -d /Applications/Xcode*.app
+              exit 1
+            fi
+            sudo xcode-select -s "$newest/Contents/Developer"
+          fi
+          xcode-select -p
+      - name: Toolchain
+        run: |
+          xcodebuild -version
+          swift --version
+          sw_vers
       - name: Render
         env:
           SIMDECK_RENDER_DIR: ${{ github.workspace }}/shots
+          SIMDECK_RENDER_SCREEN: "1"
         run: swift test --filter RenderScreenshotsTests
       - uses: actions/upload-artifact@v4
         with:
           name: simdeck-screenshots
           path: shots/*.png
           if-no-files-found: error
-      - name: Push to the screenshots-output branch
+      - name: Push to the output branch
         env:
           SOURCE_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
+          branch="screenshots-output-${GITHUB_REF_NAME//\//-}"
           out="$RUNNER_TEMP/out"
           mkdir -p "$out"
           cp shots/*.png "$out/"
           cd "$out"
-          git init -q -b screenshots-output
+          git init -q -b "$branch"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
           git commit -q -m "Screenshots rendered from $SOURCE_SHA"
-          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" screenshots-output
+          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" "$branch"
+          echo "Pushed to $branch"

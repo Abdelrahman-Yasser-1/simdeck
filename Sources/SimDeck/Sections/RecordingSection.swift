@@ -46,6 +46,7 @@ struct RecordingSection: View {
         } label: {
             Label("Start recording", systemImage: "record.circle")
         }
+        .simDeckProminentButton()
         .disabled(hub.isBusy || hub.selectedDevice == nil || model.isStopping)
         if let device = hub.selectedDevice {
             UnavailableNote(platformNote(for: device.platform))
