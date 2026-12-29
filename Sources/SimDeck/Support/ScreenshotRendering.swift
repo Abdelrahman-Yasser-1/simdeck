@@ -74,7 +74,8 @@ enum ScreenshotRendering {
         return written
     }
 
-    /// The main window (iOS picked, light and dark, and with no devices) and an Android
+    /// The main window (iOS picked in light and dark, Android at the smallest size, and with
+    /// no devices) and an Android
     /// device's own window (dark), each in a real titled window with its toolbar.
     static func renderWindows(to folder: URL) throws -> [URL] {
         let defaults = AppSettings.defaults
@@ -91,6 +92,13 @@ enum ScreenshotRendering {
             written.append(try renderWindow(MainWindowView().environment(hub), size: mainSize, appearance: appearance,
                                             to: folder.appendingPathComponent("window-main-ios-\(modeName).png")))
         }
+
+        // At its smallest size the cards fall back to one column (Android picked).
+        defaults.set(FeatureGroup.hardware.rawValue, forKey: "selectedFeatureGroup")
+        let narrow = DeviceHub.preview(devices: windowSampleDevices, selected: windowSampleDevices[3].id, tools: tools)
+        written.append(try renderWindow(MainWindowView().environment(narrow), size: NSSize(width: 760, height: 560),
+                                        appearance: .aqua,
+                                        to: folder.appendingPathComponent("window-main-android-narrow-light.png")))
 
         // No device running: the sidebar's empty state and the checks on the right.
         let empty = DeviceHub.preview(devices: [], selected: nil, tools: tools)

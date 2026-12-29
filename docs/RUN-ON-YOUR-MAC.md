@@ -61,8 +61,8 @@ Pick one of these three ways.
 swift run SimDeck
 ```
 
-The first build takes a minute or two. A phone icon appears in the menu bar; click it.
-Stop it with **Quit** in the panel or Ctrl+C in Terminal. Run from Terminal, macOS asks
+The first build takes a minute or two. The SimDeck window opens, with an icon in the Dock and
+one in the menu bar. Stop it with **⌘Q**, **Quit** in the menu bar panel, or Ctrl+C in Terminal. Run from Terminal, macOS asks
 Terminal (not SimDeck) for any permission SimDeck needs.
 
 ### B. From Xcode (to read or change code)
@@ -111,12 +111,25 @@ The app bundle also carries it at `SimDeck.app/Contents/Helpers/simdeckctl`.
    ~/Library/Android/sdk/emulator/emulator -avd <name from the list> &
    ```
 
-3. Click the menu bar icon. The welcome card checks that Xcode and `adb` are found and that a
-   device is running, and says how to fix each. Booted devices show up within a few seconds.
-4. Open **Settings** (bottom of the panel) if `xcrun` or `adb` live somewhere else, or to change
-   where files are saved. The default is `~/Desktop/SimDeck`.
+3. The SimDeck window opens at launch (or click the Dock icon, or the menu bar icon). Booted
+   devices show up in its sidebar within a few seconds, grouped iOS and Android. With none
+   running, it shows checks that Xcode and `adb` are found, and how to fix each.
+4. Open **Settings** (⌘, or the gear in the toolbar) if `xcrun` or `adb` live somewhere else,
+   or to change where files are saved. The default is `~/Desktop/SimDeck`.
 5. Enter your app's bundle ID (iOS) and package name (Android) under **Target app**. Many cards
    act on that app.
+
+### Windows
+
+- **Main window:** pick a device in the sidebar; its tools show on the right. Make the window
+  wider and the cards go into two or three columns.
+- **A device's own window:** hover a device in the sidebar and click the window button on its
+  row (or right-click the row, or use the toolbar button, or the button next to the device chip
+  in the menu bar panel). The window is small and tall, named after the device, and stays on top
+  of the Simulator and the emulator while the pin in its title bar is on. Open one per device.
+- **Menu bar panel:** still there, sharing the current device with the main window. The window
+  button at its top opens the main window.
+- **Settings › Where SimDeck shows:** "Show in menu bar" and "Show in Dock". One always stays on.
 
 ### Permissions macOS may ask for
 
@@ -131,12 +144,24 @@ look for **Terminal** in those lists instead of SimDeck.
 
 ## 6. Test checklist
 
-Use a booted iOS simulator and a running Android emulator. Pick each one in the device chip
-at the top, then go through the tabs. A green toast at the bottom means the action ran; a red
+Use a booted iOS simulator and a running Android emulator. Pick each one in the main window's
+sidebar (or the device chip in the menu bar panel), then go through the tabs. A green toast at the bottom means the action ran; a red
 one says what went wrong in plain words.
 
 You need any app installed to try the app cards. A blank React Native or Xcode project is fine;
 for React Native, `npx react-native run-ios` / `run-android` installs it.
+
+### Windows
+
+- [ ] **Main window:** opens at launch; both devices are in the sidebar under iOS and Android; picking one shows its tools; the window keeps its size after quitting and opening SimDeck again.
+- [ ] **Two columns:** widen the main window; the cards go side by side, then back to one column when narrow.
+- [ ] **Pop-out windows:** open the iPhone and the Android emulator each in its own window; put them side by side next to the Simulator and the emulator; both stay on top; a screenshot in each goes to its own device, and each shows its own green message.
+- [ ] **Already open:** opening the same device again brings its window forward instead of opening a second one.
+- [ ] **Keep on Top:** turn the pin off in one window; clicking the Simulator now covers it.
+- [ ] **Device stops:** shut down the emulator with its window open; the window says it isn't running; boot it again and the tools come back.
+- [ ] **Dock icon:** close all windows, click the Dock icon; the main window comes back.
+- [ ] **Settings › Where SimDeck shows:** turn off "Show in Dock" (the Dock icon goes, the menu bar icon stays); then try turning off "Show in menu bar" too (the Dock icon comes back on by itself). Quit and open again in each mode.
+- [ ] **Menu bar panel:** its window button opens the main window; the button next to the device chip opens that device's own window.
 
 ### Capture
 
@@ -204,6 +229,7 @@ simdeckctl biometrics match
 | iOS buttons say SimDeck isn't allowed | Add SimDeck (or Terminal, with `swift run`) under Privacy & Security › Accessibility and › Automation |
 | "SimDeck can't be opened" or "Apple could not verify…" | See [Opening a shared DMG](#8-sharing-simdeck-with-others) below |
 | Panel shows no devices | Boot one first; SimDeck checks every few seconds, or press the refresh button |
+| No menu bar icon and no Dock icon | Can't happen on purpose: one always stays on. If it does, quit SimDeck, run `defaults delete io.github.abdelrahman-yasser-1.simdeck showInDock` (with `swift run`: `defaults delete SimDeck showInDock`) and open it again |
 
 ## 8. Sharing SimDeck with others
 

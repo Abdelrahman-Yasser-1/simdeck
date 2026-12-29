@@ -1,7 +1,8 @@
 # SimDeck
 
-A macOS menu bar app for everyday iOS Simulator and Android emulator chores,
-with the same panel for both platforms.
+A macOS app for everyday iOS Simulator and Android emulator chores, with the same
+tools for both platforms: in a main window with every running device in a sidebar, in a
+small window per device that floats over the simulator, and in the menu bar.
 
 It drives `xcrun simctl` and `adb` directly, so there is nothing to install
 in your app.
@@ -11,6 +12,7 @@ in your app.
 | Feature | iOS Simulator | Android emulator |
 | --- | --- | --- |
 | Device list and picker | yes | yes |
+| Main window with a device sidebar; a pop-out window per device (several side by side, kept on top) | yes | yes |
 | Screenshot (to file or clipboard) | yes | yes |
 | Saved deep links, with fill-in values | yes | yes |
 | Location and saved places | yes | yes (set only; Android has no "clear") |
@@ -31,7 +33,7 @@ in your app.
 
 1. Download the latest `SimDeck-<version>.dmg` from [Releases](https://github.com/Abdelrahman-Yasser-1/simdeck/releases).
 2. Open it and drag **SimDeck** onto **Applications**.
-3. Open SimDeck from Applications. A phone icon appears in the menu bar; click it.
+3. Open SimDeck from Applications. The SimDeck window opens, and its icon is in the Dock and the menu bar.
 
 Until SimDeck is signed with an Apple Developer ID, macOS asks you to confirm the first launch:
 
@@ -39,7 +41,7 @@ Until SimDeck is signed with an Apple Developer ID, macOS asks you to confirm th
 - **macOS 15 or later:** open it once (macOS blocks it), then go to **System Settings › Privacy & Security**,
   scroll down to the message about SimDeck and click **Open Anyway**.
 
-You only do this once. The first time the panel opens, a short welcome checks that Xcode
+You only do this once. The first time SimDeck opens, a short welcome checks that Xcode
 and Android Studio's tools are found and a device is running, and says how to fix each.
 
 Needs macOS 14 or later, plus Xcode for iOS simulators and/or Android Studio (with SDK Platform-Tools)
@@ -47,6 +49,23 @@ for emulators. SimDeck finds `adb` in `ANDROID_HOME`, `ANDROID_SDK_ROOT`, `~/Lib
 Homebrew; set another path in Settings if yours lives elsewhere.
 
 The app also carries `simdeckctl`, at `SimDeck.app/Contents/Helpers/simdeckctl`.
+
+## Windows, Dock and menu bar
+
+- **Main window:** running devices on the left, grouped iOS and Android. Click one to see its
+  tools on the right; in a wide window the cards sit in two or three columns. The toolbar has
+  refresh, **Open in Its Own Window** and Settings.
+- **A window per device:** the button on a device's row (it shows on hover and on the picked
+  row), the row's right-click menu, the toolbar button, or the button next to the device chip
+  in the menu bar panel opens that device in its own small window. It stays above other windows,
+  such as the Simulator, until you turn off the pin (**Keep on Top**) in its title bar. Open one
+  for each device and put them side by side; opening a device that already has a window brings
+  that window forward. Each window works only on its own device and shows its own results. If
+  the device stops, the window says so and comes back to life when it boots again.
+- **Menu bar:** the panel from the menu bar icon works as before and shares the current device
+  with the main window (and the global shortcuts). Its window button opens the main window.
+- **Settings › Where SimDeck shows:** turn the menu bar icon or the Dock icon off. One always
+  stays on. Without the Dock icon SimDeck starts in the menu bar only, as before.
 
 ## Run from source
 
