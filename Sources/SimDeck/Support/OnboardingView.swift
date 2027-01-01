@@ -1,5 +1,6 @@
 #if os(macOS)
 import SimDeckCore
+import AppKit
 import SwiftUI
 
 /// A first-run welcome at the top of the panel: checks that the tools SimDeck
@@ -23,7 +24,7 @@ struct OnboardingView: View {
     }
 
     private var title: String {
-        alwaysShown ? "No simulator or emulator is running" : "Welcome to SimDeck"
+        alwaysShown ? (hub.devices.isEmpty ? "Start a simulator or emulator" : "Developer tools") : "Welcome to SimDeck"
     }
 
     private var card: some View {
@@ -108,5 +109,49 @@ private struct OnboardingCheck: View {
             }
         }
     }
+}
+
+struct SetupAssistant: View {
+    @Environment(DeviceHub.self) private var hub
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.openWindow) private var openWindow
+    @AppStorage("onboardingDone") private var done = false
+    @State private var step = 0
+    private var pick = FeatureGroupPick()
+
+    var body: some View {
+        VStack(spacing: 20) {
+            SimDeckAppGlyph(size: 60)
+            Text(["Welcome to SimDeck","Choose your device","Your first capture"][step])
+                .font(.largeTitle.bold())
+            if step == 0 {
+                OnboardingView(alwaysShown: true)
+            } else if step == 1 {
+                DevicePicker()
+                Button("Refresh devices") { Task { await hub.refresh() } }
+            } else if let id = hub.selectedDeviceID {
+                ScreenshotSection()
+                StatusLine()
+                Button("Open device panel") {
+                    finish()
+                    SimDeckWindows.showDevice(id, using: openWindow)
+                }
+            } else {
+                Text("Start a device to take your first screenshot.")
+            }
+            HStack {
+                Button("Skip setup", action: finish).buttonStyle(.plain)
+                Spacer()
+                if step > 0 { Button("Back") { step -= 1 } }
+                Button(step == 2 ? "Open workspace" : "Continue") {
+                    if step < 2 { step += 1 }
+                    else { pick.value = .captures; hub.historyPage = nil; finish() }
+                }.keyboardShortcut(.defaultAction).simDeckProminentButton()
+                    .disabled(step == 1 && hub.selectedDevice == nil)
+            }
+        }.padding(28).frame(width: 490)
+    }
+
+    private func finish() { done = true; dismiss() }
 }
 #endif
