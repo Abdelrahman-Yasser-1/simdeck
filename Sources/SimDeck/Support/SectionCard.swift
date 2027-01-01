@@ -1,4 +1,5 @@
 #if os(macOS)
+import AppKit
 import SwiftUI
 
 /// How a feature section is presented. Cards are the default in the menu bar panel,
@@ -13,10 +14,33 @@ private struct SectionCardStyleKey: EnvironmentKey {
     static var defaultValue: SectionCardStyle { .card }
 }
 
+private struct SectionCardShowsDividerKey: EnvironmentKey {
+    static var defaultValue = false
+}
+
 extension EnvironmentValues {
     var sectionCardStyle: SectionCardStyle {
         get { self[SectionCardStyleKey.self] }
         set { self[SectionCardStyleKey.self] = newValue }
+    }
+
+    /// Inserts a hairline under a plain section when another section follows it.
+    var sectionShowsBottomDivider: Bool {
+        get { self[SectionCardShowsDividerKey.self] }
+        set { self[SectionCardShowsDividerKey.self] = newValue }
+    }
+}
+
+/// A one-pixel-class rule used to divide grouped inspector rows and panel regions.
+/// Increase Contrast turns it into a full 1 pt separator, as AppKit does.
+struct SimDeckHairline: View {
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    var body: some View {
+        Rectangle()
+            .fill(Color(nsColor: .separatorColor))
+            .frame(height: contrast == .increased ? 1 : 0.5)
+            .accessibilityHidden(true)
     }
 }
 
@@ -29,17 +53,23 @@ struct SectionCard<Content: View>: View {
     let systemImage: String
     @ViewBuilder var content: () -> Content
     @Environment(\.sectionCardStyle) private var style
+    @Environment(\.sectionShowsBottomDivider) private var showsBottomDivider
 
     var body: some View {
         Group {
             if style == .plain {
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: 9) {
                     header
                     content()
                         .controlSize(.regular)
                 }
-                .padding(.vertical, 2)
+                .padding(.vertical, 13)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .overlay(alignment: .bottom) {
+                    if showsBottomDivider {
+                        SimDeckHairline()
+                    }
+                }
             } else {
                 VStack(alignment: .leading, spacing: 10) {
                     header
@@ -55,9 +85,13 @@ struct SectionCard<Content: View>: View {
 
     private var header: some View {
         HStack(spacing: 8) {
-            SimDeckIconTile(systemImage: systemImage, color: SectionPalette.color(for: title), size: style == .plain ? 20 : 22)
+            SimDeckSymbolBadge(
+                systemImage: systemImage,
+                color: SectionPalette.color(for: title),
+                size: style == .plain ? 20 : 21)
             Text(title)
-                .font(.system(size: 13, weight: .semibold))
+                .font(.system(size: style == .plain ? 12.5 : 13, weight: .semibold))
+                .foregroundStyle(.primary)
                 .accessibilityAddTraits(.isHeader)
         }
     }
@@ -141,6 +175,7 @@ struct UnavailableNote: View {
         Text(text)
             .font(.caption)
             .foregroundStyle(.secondary)
+            .lineSpacing(1.5)
             .fixedSize(horizontal: false, vertical: true)
     }
 }

@@ -45,7 +45,7 @@ enum ScreenshotRendering {
                 // The welcome card, once.
                 defaults.set(false, forKey: "onboardingDone")
                 defaults.set(FeatureGroup.captures.rawValue, forKey: "selectedFeatureGroup")
-                written.append(try render(PanelView().environment(hub), appearance: appearance,
+                written.append(try render(SetupAssistant().environment(hub), appearance: appearance,
                                           to: folder.appendingPathComponent("welcome-\(platform)-\(modeName).png")))
                 defaults.set(true, forKey: "onboardingDone")
 
@@ -57,7 +57,7 @@ enum ScreenshotRendering {
                         ? .success("Saved \(device.name) screenshot and copied it")
                         : nil)
                     // The panel as it opens from the menu bar.
-                    written.append(try render(PanelView().environment(hub), appearance: appearance,
+                    written.append(try render(PanelView(showTools: true).environment(hub), appearance: appearance,
                                               to: folder.appendingPathComponent("panel-\(name)-\(platform)-\(modeName).png")))
                     hub.previewStatus(nil)
                     // Every card of the group, without the panel's scroll limit.
@@ -93,6 +93,21 @@ enum ScreenshotRendering {
                                             to: folder.appendingPathComponent("window-main-ios-\(modeName).png")))
         }
 
+        let workspace = DeviceHub.preview(devices: sampleDevices, selected: sampleDevices[0].id, tools: tools)
+        written.append(try render(PanelView().environment(workspace), appearance: .aqua,
+            to: folder.appendingPathComponent("menu-quick-actions.png")))
+        let traffic = workspace.traffic.session(sampleDevices[0].id)
+        for _ in 0..<5 { traffic.simulate() }
+        for group in [FeatureGroup.captures, .networking] {
+            defaults.set(group.rawValue, forKey: "selectedFeatureGroup")
+            written.append(try renderWindow(MainWindowView().environment(workspace),
+                size: NSSize(width: 1160, height: 760), appearance: .aqua,
+                to: folder.appendingPathComponent("workspace-\(slug(for: group)).png")))
+        }
+        written.append(try renderWindow(SettingsView().environment(workspace),
+            size: NSSize(width: 710, height: 540), appearance: .aqua,
+            to: folder.appendingPathComponent("settings.png")))
+
         // At its smallest size the cards fall back to one column (Android picked).
         defaults.set(FeatureGroup.device.rawValue, forKey: "selectedFeatureGroup")
         let narrow = DeviceHub.preview(devices: windowSampleDevices, selected: windowSampleDevices[3].id, tools: tools)
@@ -111,13 +126,13 @@ enum ScreenshotRendering {
         DeviceHub.pinned(to: android.id, parent: hub)
             .previewStatus(.success("Saved \(android.name) screenshot and copied it"))
         written.append(try renderWindow(DeviceWindowView(deviceID: android.id).environment(hub),
-                                        size: NSSize(width: 380, height: 760), appearance: .darkAqua,
+                                        size: NSSize(width: 380, height: 660), appearance: .darkAqua,
                                         to: folder.appendingPathComponent("window-device-android-dark.png")))
         // The smallest expanded window in light mode.
         let ios = windowSampleDevices[1]
         let iosHub = DeviceHub.preview(devices: windowSampleDevices, selected: ios.id, tools: tools)
         written.append(try renderWindow(DeviceWindowView(deviceID: ios.id).environment(iosHub),
-                                        size: NSSize(width: 340, height: 760), appearance: .aqua,
+                                        size: NSSize(width: 340, height: 660), appearance: .aqua,
                                         to: folder.appendingPathComponent("window-device-ios-narrow-light.png")))
         // The compact minimized panel, using the same row component as the live window.
         let collapsedActions = DevicePanelWindowActions(
