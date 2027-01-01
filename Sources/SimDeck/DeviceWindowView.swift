@@ -87,7 +87,12 @@ private struct DeviceWindowContent: View {
 
     var body: some View {
         if let device = hub.selectedDevice {
+            let peers = hub.devices.filter { $0.platform == device.platform }
+            let ambiguous = device.platform == .ios && peers.contains {
+                $0.id != device.id && $0.name == device.name
+            }
             DevicePanelBody(device: device, layout: .compact)
+                .modifier(PanelDocking(device: device, ambiguous: ambiguous, soleDevice: peers.count == 1))
         } else if !hub.hasScanned {
             ProgressView("Looking for the device…")
                 .frame(maxWidth: .infinity, maxHeight: .infinity)

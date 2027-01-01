@@ -46,6 +46,10 @@ Baseline on 2027-01-01 at `b1f35a0` passed both product builds, CLI help, 440 co
 3. Follow the dependency links in each file. The table groups related work, not release order. Prioritize live inspection, automation, audits, editing and USB mirroring once prerequisites pass. Treat later integrations as incremental additions to working controls.
 4. Mark each checkbox in its feature file only after its check passes. Record revision, command, result and platform evidence under the item. If blocked, record the missing capability and continue with another ready item. Reopen affected checks when shared contracts change.
 
+## Docking scope
+
+The user verified docking beside iOS Simulator and standalone Android emulator windows. [Embedded Android Studio support](ANDROID-STUDIO.md) is deferred to a later milestone. Keep it outside the U01 acceptance criteria.
+
 ## Workstreams
 
 | Plan | Items | First task |

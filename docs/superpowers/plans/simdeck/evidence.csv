@@ -44,7 +44,7 @@ Q05,38,F1 F2,unobserved,untested,untested,,,,
 Q06,39,F1 F2,unobserved,untested,untested,,,,
 Q07,40,F1 F2,unobserved,untested,untested,,,,
 S01,UI,baseline,unobserved,untested,untested,,,,
-U01,UI,F1,unobserved,untested,untested,,,,
+U01,UI,F1,unobserved,partial,partial,feature/u01-device-panel,Device Hub and standalone Android emulator,User confirmed docking on both platforms and PanelTests cover geometry,Embedded Android Studio deferred. Multi-display and remaining U01 checks pending.
 U02,UI,F1,unobserved,untested,untested,,,,
 U03,UI,F1,unobserved,untested,untested,,,,
 U04,UI,F1,unobserved,untested,untested,,,,

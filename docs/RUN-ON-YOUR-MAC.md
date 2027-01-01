@@ -131,6 +131,22 @@ The app bundle also carries it at `SimDeck.app/Contents/Helpers/simdeckctl`.
   button at its top opens the main window.
 - **Settings › Where SimDeck shows:** "Show in menu bar" and "Show in Dock". One always stays on.
 
+### Dock a panel to your device
+
+Quit any older copy and open `dist/SimDeck.app` from step 3C. In the main window,
+select **Open in Its Own Window** on the device row. Use **Panel Position** in
+that window’s toolbar to choose Automatic, Left, Right, Below or Free Floating.
+Move the Simulator across the desktop and check that the panel follows it.
+The main window stays independent.
+
+When macOS hides window titles, automatic matching can still work with one
+running device and a single visible Device Hub, Simulator or emulator window. If the panel
+stays put, check the message in **Panel Position**. For multiple devices, use
+**Request Screen Recording Access** if offered. To add the app manually in
+**Privacy & Security → Screen & System Audio Recording**, click **+** in the
+upper list and select the built app under `dist`. Quit and reopen that copy.
+Running `swift run SimDeck` alone does not produce a selectable app bundle.
+
 ### Permissions macOS may ask for
 
 | When | What macOS asks | Needed for |
