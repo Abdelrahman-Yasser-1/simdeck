@@ -9,6 +9,9 @@ struct SimDeckApp: App {
     @State private var hub: DeviceHub
     @AppStorage(SettingsKey.showInMenuBar) private var showInMenuBar = true
 
+    @AppStorage("appTheme") private var theme = "System"
+    @AppStorage("reduceGlass") private var reduced = false
+
     init() {
         // A normal app with a Dock icon, unless "Show in Dock" was turned off in Settings;
         // then it lives in the menu bar only.
@@ -26,14 +29,18 @@ struct SimDeckApp: App {
         Window("SimDeck", id: SimDeckWindowID.main) {
             MainWindowView()
                 .environment(hub)
+                .environment(\.simDeckForceOpaque, reduced)
+                .preferredColorScheme(theme == "System" ? nil : theme == "Dark" ? .dark : .light)
         }
-        .defaultSize(width: 1000, height: 720)
+        .defaultSize(width: 1160, height: 760)
         .windowResizability(.contentMinSize)
 
         // A device's own window, one per device ID.
         WindowGroup("Device", id: SimDeckWindowID.device, for: String.self) { $deviceID in
             DeviceWindowView(deviceID: deviceID)
                 .environment(hub)
+                .environment(\.simDeckForceOpaque, reduced)
+                .preferredColorScheme(theme == "System" ? nil : theme == "Dark" ? .dark : .light)
         }
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 380, height: 660)
@@ -44,6 +51,8 @@ struct SimDeckApp: App {
         MenuBarExtra(isInserted: menuBarInserted) {
             PanelView()
                 .environment(hub)
+                .environment(\.simDeckForceOpaque, reduced)
+                .preferredColorScheme(theme == "System" ? nil : theme == "Dark" ? .dark : .light)
         } label: {
             Image(nsImage: BrandMark.menuBarImage)
         }
@@ -52,6 +61,8 @@ struct SimDeckApp: App {
         Settings {
             SettingsView()
                 .environment(hub)
+                .environment(\.simDeckForceOpaque, reduced)
+                .preferredColorScheme(theme == "System" ? nil : theme == "Dark" ? .dark : .light)
         }
     }
 

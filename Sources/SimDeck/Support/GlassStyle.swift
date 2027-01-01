@@ -10,9 +10,7 @@ import SwiftUI
 // standard bordered buttons. Sections use these helpers instead of checking versions
 // themselves, so the fallback stays in one place.
 
-/// Render-only switch used by the screenshot tool when it cannot ask the window
-/// server for glass. It shares the opaque Reduce Transparency presentation so
-/// off-screen renders stay readable; the app never sets it.
+/// Opaque fallback shared by offscreen renders and the app’s Reduce transparency setting.
 private struct SimDeckForceOpaqueKey: EnvironmentKey {
     static let defaultValue = false
 }
@@ -153,7 +151,7 @@ private struct SimDeckSurface<S: Shape>: ViewModifier {
             .background {
                 ZStack {
                     if opaque {
-                        shape.fill(Color(nsColor: .windowBackgroundColor))
+                        shape.fill(Color(nsColor: .controlBackgroundColor))
                     } else {
                         switch material {
                         case .thin: shape.fill(.thinMaterial)
@@ -199,6 +197,33 @@ private struct SimDeckButtonModifier: ViewModifier {
         } else {
             content.buttonStyle(.bordered)
         }
+    }
+}
+
+/// A quiet tinted badge for section headers: the colour hints at the section
+/// without competing with the controls. On macOS 26 the surrounding card supplies
+/// the glass, so the badge stays flat and legible in every appearance.
+struct SimDeckSymbolBadge: View {
+    let systemImage: String
+    let color: Color
+    var size: CGFloat = 20
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: size * 0.29, style: .continuous)
+        shape
+            .fill(color.opacity(colorScheme == .dark ? 0.24 : 0.14))
+            .overlay {
+                Image(systemName: systemImage)
+                    .font(.system(size: size * 0.52, weight: .semibold))
+                    .foregroundStyle(color)
+                    .symbolRenderingMode(.monochrome)
+            }
+            .overlay {
+                shape.strokeBorder(color.opacity(colorScheme == .dark ? 0.30 : 0.20), lineWidth: 0.5)
+            }
+            .frame(width: size, height: size)
+            .accessibilityHidden(true)
     }
 }
 
