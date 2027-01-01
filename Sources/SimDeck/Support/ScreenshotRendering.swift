@@ -44,20 +44,20 @@ enum ScreenshotRendering {
 
                 // The welcome card, once.
                 defaults.set(false, forKey: "onboardingDone")
-                defaults.set(FeatureGroup.capture.rawValue, forKey: "selectedFeatureGroup")
-                written.append(try render(PanelView().environment(hub), appearance: appearance,
+                defaults.set(FeatureGroup.captures.rawValue, forKey: "selectedFeatureGroup")
+                written.append(try render(SetupAssistant().environment(hub), appearance: appearance,
                                           to: folder.appendingPathComponent("welcome-\(platform)-\(modeName).png")))
                 defaults.set(true, forKey: "onboardingDone")
 
                 for group in FeatureGroup.allCases {
                     defaults.set(group.rawValue, forKey: "selectedFeatureGroup")
-                    let name = group.rawValue.lowercased()
-                    // A sample result on the Capture panel, so the status toast shows up too.
-                    hub.previewStatus(group == .capture
+                    let name = slug(for: group)
+                    // A sample result on the Captures panel, so the status toast shows up too.
+                    hub.previewStatus(group == .captures
                         ? .success("Saved \(device.name) screenshot and copied it")
                         : nil)
                     // The panel as it opens from the menu bar.
-                    written.append(try render(PanelView().environment(hub), appearance: appearance,
+                    written.append(try render(PanelView(showTools: true).environment(hub), appearance: appearance,
                                               to: folder.appendingPathComponent("panel-\(name)-\(platform)-\(modeName).png")))
                     hub.previewStatus(nil)
                     // Every card of the group, without the panel's scroll limit.
@@ -93,8 +93,23 @@ enum ScreenshotRendering {
                                             to: folder.appendingPathComponent("window-main-ios-\(modeName).png")))
         }
 
+        let workspace = DeviceHub.preview(devices: sampleDevices, selected: sampleDevices[0].id, tools: tools)
+        written.append(try render(PanelView().environment(workspace), appearance: .aqua,
+            to: folder.appendingPathComponent("menu-quick-actions.png")))
+        let traffic = workspace.traffic.session(sampleDevices[0].id)
+        for _ in 0..<5 { traffic.simulate() }
+        for group in [FeatureGroup.captures, .networking] {
+            defaults.set(group.rawValue, forKey: "selectedFeatureGroup")
+            written.append(try renderWindow(MainWindowView().environment(workspace),
+                size: NSSize(width: 1160, height: 760), appearance: .aqua,
+                to: folder.appendingPathComponent("workspace-\(slug(for: group)).png")))
+        }
+        written.append(try renderWindow(SettingsView().environment(workspace),
+            size: NSSize(width: 710, height: 540), appearance: .aqua,
+            to: folder.appendingPathComponent("settings.png")))
+
         // At its smallest size the cards fall back to one column (Android picked).
-        defaults.set(FeatureGroup.hardware.rawValue, forKey: "selectedFeatureGroup")
+        defaults.set(FeatureGroup.device.rawValue, forKey: "selectedFeatureGroup")
         let narrow = DeviceHub.preview(devices: windowSampleDevices, selected: windowSampleDevices[3].id, tools: tools)
         written.append(try renderWindow(MainWindowView().environment(narrow), size: NSSize(width: 760, height: 560),
                                         appearance: .aqua,
@@ -111,21 +126,61 @@ enum ScreenshotRendering {
         DeviceHub.pinned(to: android.id, parent: hub)
             .previewStatus(.success("Saved \(android.name) screenshot and copied it"))
         written.append(try renderWindow(DeviceWindowView(deviceID: android.id).environment(hub),
-                                        size: NSSize(width: 420, height: 760), appearance: .darkAqua,
+                                        size: NSSize(width: 380, height: 660), appearance: .darkAqua,
                                         to: folder.appendingPathComponent("window-device-android-dark.png")))
+        // The smallest expanded window in light mode.
+        let ios = windowSampleDevices[1]
+        let iosHub = DeviceHub.preview(devices: windowSampleDevices, selected: ios.id, tools: tools)
+        written.append(try renderWindow(DeviceWindowView(deviceID: ios.id).environment(iosHub),
+                                        size: NSSize(width: 340, height: 660), appearance: .aqua,
+                                        to: folder.appendingPathComponent("window-device-ios-narrow-light.png")))
+        // The compact minimized panel, using the same row component as the live window.
+        let collapsedActions = DevicePanelWindowActions(
+            placement: .constant(.automatic),
+            isCollapsed: .constant(true),
+            keepOnTop: .constant(true),
+            dockingStatus: "",
+            ambiguous: false,
+            requestScreenRecording: {},
+            openMainWindow: {},
+            closeWindow: {})
+        let collapsed = CollapsedDevicePanel(device: android, actions: collapsedActions)
+            .frame(width: DevicePanelMetrics.collapsedContentSize.width,
+                   height: DevicePanelMetrics.collapsedContentSize.height)
+            .padding(8)
+        written.append(try renderWindow(collapsed,
+                                        size: NSSize(width: DevicePanelMetrics.collapsedContentSize.width + 16,
+                                                     height: DevicePanelMetrics.collapsedContentSize.height + 16),
+                                        appearance: .aqua,
+                                        to: folder.appendingPathComponent("window-device-collapsed-light.png")))
         // The same window after the emulator stopped.
         let stopped = DeviceHub.preview(devices: [windowSampleDevices[0]], selected: windowSampleDevices[0].id, tools: tools)
         written.append(try renderWindow(DeviceWindowView(deviceID: android.id).environment(stopped),
-                                        size: NSSize(width: 420, height: 520), appearance: .darkAqua,
+                                        size: NSSize(width: 380, height: 520), appearance: .darkAqua,
                                         to: folder.appendingPathComponent("window-device-stopped-dark.png")))
-        defaults.set(FeatureGroup.capture.rawValue, forKey: "selectedFeatureGroup")
+        defaults.set(FeatureGroup.captures.rawValue, forKey: "selectedFeatureGroup")
         return written
+    }
+
+    /// A stable filename fragment for a feature group.
+    static func slug(for group: FeatureGroup) -> String {
+        group.rawValue.lowercased().replacingOccurrences(of: " ", with: "-")
     }
 
     /// Draws a SwiftUI view as a real titled window, with its title and toolbar, over a
     /// wallpaper window so the sidebar's material has something to show through.
+    /// Off-screen drawing cannot show window-server glass or materials, so it
+    /// renders the same views in the opaque Reduce Transparency presentation.
+    /// That keeps the images readable everywhere and doubles as a check of the
+    /// accessibility fallback. Screen capture keeps the real glass rendering.
+    private static var canCaptureOnScreen: Bool {
+        ProcessInfo.processInfo.environment["SIMDECK_RENDER_SCREEN"] != nil
+            && CGPreflightScreenCaptureAccess()
+    }
+
     static func renderWindow<V: View>(_ view: V, size: NSSize, appearance: NSAppearance.Name, to url: URL) throws -> URL {
-        let hosting = NSHostingView(rootView: view.environment(\.controlActiveState, .key))
+        let opaque = !canCaptureOnScreen
+        let hosting = NSHostingView(rootView: RenderWindowContent(opaque: opaque, content: view))
         hosting.appearance = NSAppearance(named: appearance)
         hosting.sceneBridgingOptions = [.title, .toolbars]
         let window = RenderWindow(
@@ -155,7 +210,7 @@ enum ScreenshotRendering {
             wallpaper.orderOut(nil)
             wallpaper.close()
         }
-        if ProcessInfo.processInfo.environment["SIMDECK_RENDER_SCREEN"] != nil {
+        if canCaptureOnScreen {
             let screen = NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1920, height: 1080)
             print("SimDeck render: screen \(screen) for \(url.lastPathComponent)")
             wallpaper.setFrameTopLeftPoint(NSPoint(x: screen.minX, y: screen.maxY))
@@ -178,7 +233,10 @@ enum ScreenshotRendering {
     /// look the way the window server draws them. Otherwise, or if that capture fails,
     /// the view is drawn off screen, which leaves glass and materials out.
     static func render<V: View>(_ view: V, appearance: NSAppearance.Name, to url: URL) throws -> URL {
-        let hosting = NSHostingView(rootView: RenderBackdrop { view }.environment(\.controlActiveState, .key))
+        let opaque = !canCaptureOnScreen
+        let hosting = NSHostingView(rootView: RenderBackdrop { view }
+            .environment(\.controlActiveState, .key)
+            .environment(\.simDeckForceOpaque, opaque))
         hosting.appearance = NSAppearance(named: appearance)
         let window = RenderWindow(
             contentRect: NSRect(x: 0, y: 0, width: 380, height: 600),
@@ -201,7 +259,7 @@ enum ScreenshotRendering {
             window.orderOut(nil)
             window.close()
         }
-        if ProcessInfo.processInfo.environment["SIMDECK_RENDER_SCREEN"] != nil {
+        if canCaptureOnScreen {
             if captureOnScreen(window, to: url) { return url }
             print("SimDeck render: screencapture failed for \(url.lastPathComponent); drawing it off screen")
         }
@@ -272,6 +330,24 @@ enum ScreenshotRendering {
     }
 }
 
+/// Hosts a rendered window's content with the active-window appearance and,
+/// when off-screen, an opaque window background so transparent areas are readable.
+struct RenderWindowContent<Content: View>: View {
+    let opaque: Bool
+    let content: Content
+
+    var body: some View {
+        content
+            .environment(\.controlActiveState, .key)
+            .environment(\.simDeckForceOpaque, opaque)
+            .background {
+                if opaque {
+                    Color(nsColor: .windowBackgroundColor).ignoresSafeArea()
+                }
+            }
+    }
+}
+
 /// A borderless window that draws its controls as active. The test process can't
 /// make itself the active app on a CI runner, so the window also reports itself as
 /// key and main; otherwise glass buttons draw dimmed, as in a background window.
@@ -287,6 +363,8 @@ final class RenderWindow: NSWindow {
 /// material and a shadow. Only the renderer uses it.
 struct RenderBackdrop<Content: View>: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.simDeckForceOpaque) private var forceOpaque
     let content: () -> Content
 
     init(@ViewBuilder content: @escaping () -> Content) {
@@ -295,10 +373,17 @@ struct RenderBackdrop<Content: View>: View {
 
     var body: some View {
         let window = RoundedRectangle(cornerRadius: 18, style: .continuous)
+        let opaque = reduceTransparency || forceOpaque
         content()
-            .background(.regularMaterial, in: window)
+            .background {
+                if opaque {
+                    window.fill(Color(nsColor: .windowBackgroundColor))
+                } else {
+                    window.fill(.regularMaterial)
+                }
+            }
             .clipShape(window)
-            .overlay { window.strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.5) }
+            .overlay { window.strokeBorder(Color.primary.opacity(opaque ? 0.18 : 0.12), lineWidth: opaque ? 1 : 0.5) }
             .shadow(color: .black.opacity(colorScheme == .dark ? 0.5 : 0.18), radius: 18, y: 8)
             .padding(28)
             .background { RenderWallpaper() }

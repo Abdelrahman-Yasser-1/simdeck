@@ -17,11 +17,13 @@ struct FramedScreenshotSection: View {
     var body: some View {
         SectionCard(title: "Framed screenshot", systemImage: "iphone.gen3") {
             HStack(spacing: 8) {
-                Button("Frame a new screenshot", action: frameNewScreenshot)
+                Button("Frame screenshot", action: frameNewScreenshot)
                     .simDeckProminentButton()
                     .disabled(hub.isBusy || hub.selectedDevice == nil)
-                Button("Frame an image…", action: frameImage)
+                    .help("Takes a new screenshot and puts it in a device frame")
+                Button("Frame image…", action: frameImage)
                     .disabled(hub.isBusy)
+                    .help("Puts an existing image in a device frame")
             }
             Picker("Size", selection: binding(\.canvas)) {
                 ForEach(FramedScreenshotCanvas.allCases) { canvas in
@@ -148,6 +150,7 @@ struct FramedScreenshotSection: View {
                 for: ScreenshotNaming.fileName(deviceName: device.name, date: Date()))
             let url = ScreenshotNaming.uniqueURL(in: folder, fileName: name)
             try FramedScreenshotRenderer.render(imageAt: temp, style: style, to: url)
+            hub.workspace.captureFiles[device.id] = url
             lastFile = url
             return "Saved \(url.lastPathComponent)"
         }

@@ -1,4 +1,5 @@
 #if os(macOS)
+import AppKit
 import SwiftUI
 
 // Liquid Glass helpers.
@@ -8,6 +9,18 @@ import SwiftUI
 // or with an older compiler, they fall back to materials with a hairline edge and the
 // standard bordered buttons. Sections use these helpers instead of checking versions
 // themselves, so the fallback stays in one place.
+
+/// Opaque fallback shared by offscreen renders and the app’s Reduce transparency setting.
+private struct SimDeckForceOpaqueKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    var simDeckForceOpaque: Bool {
+        get { self[SimDeckForceOpaqueKey.self] }
+        set { self[SimDeckForceOpaqueKey.self] = newValue }
+    }
+}
 
 enum SimDeckGlass {
     /// True when the Liquid Glass look is in use.
@@ -29,6 +42,18 @@ extension View {
     /// Glass in any shape, for chips, toasts and round buttons.
     func simDeckGlass<S: Shape>(in shape: S, tint: Color? = nil, interactive: Bool = false) -> some View {
         modifier(SimDeckSurface(shape: shape, tint: tint, interactive: interactive, material: .regular))
+    }
+
+    /// Applies chip glass only when `enabled`, so the same content can sit embedded
+    /// inside a content card without gaining a nested surface.
+    @ViewBuilder
+    func simDeckChipChrome(_ enabled: Bool, cornerRadius: CGFloat = 12, interactive: Bool = true) -> some View {
+        if enabled {
+            simDeckGlass(in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous),
+                         interactive: interactive)
+        } else {
+            self
+        }
     }
 
     /// A secondary button: glass on macOS 26, bordered before.
@@ -77,11 +102,31 @@ private struct SimDeckSurface<S: Shape>: ViewModifier {
     let tint: Color?
     let interactive: Bool
     let material: SimDeckFallbackMaterial
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.simDeckForceOpaque) private var forceOpaque
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    private var opaque: Bool { reduceTransparency || forceOpaque }
+    private var increasedContrast: Bool { contrast == .increased }
+
+    private var borderColor: Color {
+        Color.primary.opacity(increasedContrast ? 0.35 : 0.10)
+    }
+
+    private var borderWidth: CGFloat {
+        increasedContrast ? 1 : 0.5
+    }
 
     func body(content: Content) -> some View {
         #if compiler(>=6.2)
-        if #available(macOS 26.0, *) {
-            content.glassEffect(glass, in: shape)
+        if #available(macOS 26.0, *), !opaque {
+            content
+                .glassEffect(glass, in: shape)
+                .overlay {
+                    if increasedContrast {
+                        shape.stroke(Color.primary.opacity(0.35), lineWidth: 1)
+                    }
+                }
         } else {
             fallback(content)
         }
@@ -100,29 +145,38 @@ private struct SimDeckSurface<S: Shape>: ViewModifier {
     }
     #endif
 
+    @ViewBuilder
     private func fallback(_ content: Content) -> some View {
         content
             .background {
                 ZStack {
-                    switch material {
-                    case .thin: shape.fill(.thinMaterial)
-                    case .regular: shape.fill(.regularMaterial)
+                    if opaque {
+                        shape.fill(Color(nsColor: .controlBackgroundColor))
+                    } else {
+                        switch material {
+                        case .thin: shape.fill(.thinMaterial)
+                        case .regular: shape.fill(.regularMaterial)
+                        }
                     }
                     if let tint { shape.fill(tint) }
                 }
             }
             .overlay {
-                shape.stroke(Color.primary.opacity(0.10), lineWidth: 0.5)
+                shape.stroke(borderColor, lineWidth: borderWidth)
             }
     }
 }
 
 private struct SimDeckButtonModifier: ViewModifier {
     let prominent: Bool
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.simDeckForceOpaque) private var forceOpaque
+
+    private var opaque: Bool { reduceTransparency || forceOpaque }
 
     func body(content: Content) -> some View {
         #if compiler(>=6.2)
-        if #available(macOS 26.0, *) {
+        if #available(macOS 26.0, *), !opaque {
             if prominent {
                 content.buttonStyle(.glassProminent)
             } else {
@@ -143,6 +197,33 @@ private struct SimDeckButtonModifier: ViewModifier {
         } else {
             content.buttonStyle(.bordered)
         }
+    }
+}
+
+/// A quiet tinted badge for section headers: the colour hints at the section
+/// without competing with the controls. On macOS 26 the surrounding card supplies
+/// the glass, so the badge stays flat and legible in every appearance.
+struct SimDeckSymbolBadge: View {
+    let systemImage: String
+    let color: Color
+    var size: CGFloat = 20
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: size * 0.29, style: .continuous)
+        shape
+            .fill(color.opacity(colorScheme == .dark ? 0.24 : 0.14))
+            .overlay {
+                Image(systemName: systemImage)
+                    .font(.system(size: size * 0.52, weight: .semibold))
+                    .foregroundStyle(color)
+                    .symbolRenderingMode(.monochrome)
+            }
+            .overlay {
+                shape.strokeBorder(color.opacity(colorScheme == .dark ? 0.30 : 0.20), lineWidth: 0.5)
+            }
+            .frame(width: size, height: size)
+            .accessibilityHidden(true)
     }
 }
 

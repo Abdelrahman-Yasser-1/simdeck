@@ -9,13 +9,36 @@ struct NetworkSection: View {
     @Environment(DeviceHub.self) private var hub
     @AppStorage("networkSpeedProfile") private var profile: NetworkProfile = .umts
 
+    var workspace = false
+
     var body: some View {
+        if let device = hub.selectedDevice {
+            let session = hub.traffic.session(device.id)
+            if workspace {
+                HStack {
+                    Label(device.name, systemImage: DevicePicker.symbol(for: device))
+                    Spacer()
+                    Button("Device speed", systemImage: "speedometer") { showSpeed.toggle() }
+                        .popover(isPresented: $showSpeed) { speed.frame(width: 330).padding() }
+                }
+                TrafficInspector(session: session)
+            } else {
+                SectionCard(title: "Network", systemImage: "waveform.path.ecg") {
+                    TrafficInspector(session: session, compact: true)
+                }
+                speed
+            }
+        } else { speed }
+    }
+
+    @State private var showSpeed = false
+    private var speed: some View {
         SectionCard(title: "Network speed", systemImage: "antenna.radiowaves.left.and.right") {
             switch hub.selectedDevice?.platform {
             case .android?:
                 androidControls
             case .ios?:
-                iosHowTo
+                DisclosureGroup("Network Link Conditioner") { iosHowTo }
             case nil:
                 UnavailableNote("Pick a running simulator or emulator first.")
             }

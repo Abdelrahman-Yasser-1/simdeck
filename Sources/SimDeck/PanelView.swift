@@ -10,40 +10,105 @@ import SwiftUI
 struct PanelView: View {
     @Environment(DeviceHub.self) private var hub
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.accessibilityReduceMotion) private var systemMotion
+    @AppStorage("appMotion") private var appMotion = false
+    private var reduceMotion: Bool { systemMotion || appMotion }
+    private var pick = FeatureGroupPick()
+    @State private var allTools = false
+    init(showTools: Bool = false) { _allTools = State(initialValue: showTools) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 10) {
             header
-            OnboardingView()
+            if hub.devices.isEmpty { OnboardingView() }
             VStack(alignment: .leading, spacing: 8) {
                 DevicePicker()
-                TargetAppFields()
+                if allTools && pick.value.needsApp {
+                    TargetAppFields()
+                        .transition(.opacity.combined(with: .move(edge: .top)))
+                }
             }
-            FeatureTabBar()
-            ScrollView {
-                FeatureCards()
-                    .padding(.bottom, 4)
+            if allTools {
+                FeatureTabBar().frame(maxWidth: .infinity)
+                contentCard
+            } else if hub.selectedDevice != nil {
+                quickActions
             }
-            .scrollIndicators(.automatic)
-            // A fixed height: the menu bar window sizes itself to its content, and a
-            // scroll view with only a maximum collapses to a sliver there.
-            .frame(height: Self.cardsHeight)
             StatusLine()
             footer
         }
         .padding(12)
         .frame(width: 380)
-        .animation(.smooth(duration: 0.25), value: hub.status)
+        .animation(reduceMotion ? nil : .smooth(duration: 0.25), value: hub.status)
+        .animation(reduceMotion ? nil : .smooth(duration: 0.2), value: pick.value)
         .onAppear {
             hub.startPolling()
             MainWindowOpener.shared.openWindow = openWindow
         }
     }
 
-    /// Room for the cards: up to 560 pt, less on short screens so the whole panel fits.
+    private var quickActions: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                ScreenshotSection()
+                Divider()
+                RecordingSection()
+                Divider()
+                AppearanceSection()
+                Divider()
+                ForEach([FeatureSectionID.deepLinks, .network, .location]) { action in
+                    if let group = FeatureGroup.allCases.first(where: { $0.sections.contains(action) }) {
+                        Button {
+                            hub.historyPage = nil
+                            pick.value = group
+                            hub.requestedSection = action
+                            SimDeckWindows.showMain(using: openWindow)
+                        } label: {
+                            HStack {
+                                Label(action.actionName, systemImage: group.systemImage)
+                                Spacer()
+                                Image(systemName: "arrow.up.right").foregroundStyle(.secondary)
+                            }.padding(.vertical, 9).contentShape(Rectangle())
+                        }.buttonStyle(.plain)
+                    }
+                }
+                if let id = hub.selectedDeviceID, let last = hub.captureFiles[id] {
+                    Divider()
+                    Button {
+                        NSWorkspace.shared.activateFileViewerSelecting([last])
+                    } label: {
+                        Label(last.lastPathComponent, systemImage: "photo").lineLimit(1).truncationMode(.middle)
+                    }.buttonStyle(.plain).padding(.vertical, 10).help("Reveal last capture")
+                }
+            }.environment(\.sectionCardStyle, .plain).padding(.horizontal, 14)
+        }
+        .frame(height: min(Self.cardsHeight, 408))
+        .background(Color(nsColor: .controlBackgroundColor).opacity(0.9), in: RoundedRectangle(cornerRadius: 18))
+    }
+
+    /// One card for the picked group: its plain sections separated by hairlines.
+    /// This replaces the old stack of nested cards so the panel reads as one surface.
+    private var contentCard: some View {
+        ScrollView {
+            FeatureCards(spacing: 0)
+                .environment(\.sectionCardStyle, .plain)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 2)
+        }
+        .id(pick.value)
+        .scrollIndicators(.automatic)
+        // A fixed height: the menu bar window sizes itself to its content, and a
+        // scroll view with only a maximum collapses to a sliver there.
+        .frame(height: Self.cardsHeight)
+        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .simDeckCard(cornerRadius: 16)
+    }
+
+    /// Room for the cards, leaving space for the header, picker, tabs, status and
+    /// footer so the whole panel fits comfortably on short screens.
     static var cardsHeight: CGFloat {
         let screen = NSScreen.main?.visibleFrame.height ?? 900
-        return min(560, max(260, screen - 360))
+        return min(470, max(220, screen - 430))
     }
 
     private var header: some View {
@@ -75,20 +140,35 @@ struct PanelView: View {
     }
 
     private var footer: some View {
-        HStack {
+        HStack(spacing: 2) {
             SettingsLink {
-                Label("Settings", systemImage: "gearshape")
+                footerLabel("Settings", systemImage: "gearshape")
             }
+            .buttonStyle(.plain)
+            .help("Open SimDeck settings")
+            Spacer()
+            Button(allTools ? "Quick actions" : "All tools") { allTools.toggle() }
+                .controlSize(.small).simDeckButtonStyle()
             Spacer()
             Button {
                 NSApplication.shared.terminate(nil)
             } label: {
-                Label("Quit", systemImage: "power")
+                footerLabel("Quit", systemImage: "power")
             }
+            .buttonStyle(.plain)
             .help("Quit SimDeck")
+            .accessibilityLabel("Quit SimDeck")
         }
-        .controlSize(.small)
-        .simDeckButtonStyle()
+        .padding(.horizontal, 2)
+    }
+
+    private func footerLabel(_ title: String, systemImage: String) -> some View {
+        Label(title, systemImage: systemImage)
+            .font(.system(size: 11, weight: .medium))
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 4)
+            .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
     }
 }
 
@@ -224,46 +304,49 @@ struct DevicePicker: View {
     }
 }
 
-/// The app that deep links, permissions and app data act on.
-struct TargetAppFields: View {
-    @Environment(DeviceHub.self) private var hub
-    @AppStorage(SettingsKey.iosBundleID) private var iosBundleID = ""
-    @AppStorage(SettingsKey.androidPackage) private var androidPackage = ""
+/// The identifier that applies to the picked device, so the target app chip shows what
+/// actions will use. Kept separate from the view so the selection rule is testable.
+struct TargetAppSummary: Equatable {
+    /// "iOS bundle ID", "Android package" or "Target app" when nothing is set.
+    let label: String
+    /// The trimmed identifier, or nil when nothing relevant is set.
+    let identifier: String?
+    /// The field that applies to the picked device, when one is picked.
+    let relevantPlatform: DevicePlatform?
 
-    var body: some View {
-        DisclosureGroup {
-            VStack(alignment: .leading, spacing: 6) {
-                TextField("iOS bundle ID, such as com.example.app", text: $iosBundleID)
-                TextField("Android package, such as com.example.app", text: $androidPackage)
-            }
-            .textFieldStyle(.roundedBorder)
-            .padding(.top, 6)
-        } label: {
-            HStack(spacing: 6) {
-                Image(systemName: "shippingbox")
-                    .foregroundStyle(.secondary)
-                Text("Target app")
-                Spacer(minLength: 6)
-                Text(summary)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-            }
-        }
-        .font(.callout)
-        .padding(.horizontal, 4)
-    }
+    var isSet: Bool { identifier != nil }
+    var displayValue: String { identifier ?? "Not set" }
 
-    /// The identifier that applies to the picked device, so the row shows what actions will use.
-    private var summary: String {
+    static func resolve(platform: DevicePlatform?,
+                        iosBundleID: String,
+                        androidPackage: String) -> TargetAppSummary {
+        let ios = iosBundleID.trimmingCharacters(in: .whitespacesAndNewlines)
+        let android = androidPackage.trimmingCharacters(in: .whitespacesAndNewlines)
+        let label: String
         let value: String
-        switch hub.selectedDevice?.platform {
-        case .android: value = androidPackage
-        case .ios: value = iosBundleID
-        case nil: value = iosBundleID.isEmpty ? androidPackage : iosBundleID
+        switch platform {
+        case .ios:
+            label = "iOS bundle ID"
+            value = ios
+        case .android:
+            label = "Android package"
+            value = android
+        case nil:
+            if !ios.isEmpty {
+                label = "iOS bundle ID"
+                value = ios
+            } else if !android.isEmpty {
+                label = "Android package"
+                value = android
+            } else {
+                label = "Target app"
+                value = ""
+            }
         }
-        let trimmed = value.trimmingCharacters(in: .whitespaces)
-        return trimmed.isEmpty ? "Not set" : trimmed
+        return TargetAppSummary(
+            label: label,
+            identifier: value.isEmpty ? nil : value,
+            relevantPlatform: platform)
     }
 }
 

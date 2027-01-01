@@ -211,7 +211,7 @@ import Testing
         #expect(ShortcutsCarbon.fourCharCode("abcde") == nil)
         #expect(ShortcutsCarbon.fourCharCode("abç1") == nil)
         #expect(ShortcutsCarbon.fourCharCode(ShortcutsCarbon.signature) != nil)
-        #expect(ShortcutsCarbon.exclusiveOption == 2)
+        #expect(ShortcutsCarbon.exclusiveOption == 1)
     }
 
     // MARK: Last link

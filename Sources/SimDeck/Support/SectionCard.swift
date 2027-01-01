@@ -1,27 +1,99 @@
 #if os(macOS)
+import AppKit
 import SwiftUI
+
+/// How a feature section is presented. Cards are the default in the menu bar panel,
+/// the main window and the full-length renders. The dedicated device panel puts all
+/// of a group's sections inside one content card, so its sections are plain rows.
+enum SectionCardStyle: Equatable {
+    case card
+    case plain
+}
+
+private struct SectionCardStyleKey: EnvironmentKey {
+    static var defaultValue: SectionCardStyle { .card }
+}
+
+private struct SectionCardShowsDividerKey: EnvironmentKey {
+    static var defaultValue = false
+}
+
+extension EnvironmentValues {
+    var sectionCardStyle: SectionCardStyle {
+        get { self[SectionCardStyleKey.self] }
+        set { self[SectionCardStyleKey.self] = newValue }
+    }
+
+    /// Inserts a hairline under a plain section when another section follows it.
+    var sectionShowsBottomDivider: Bool {
+        get { self[SectionCardShowsDividerKey.self] }
+        set { self[SectionCardShowsDividerKey.self] = newValue }
+    }
+}
+
+/// A one-pixel-class rule used to divide grouped inspector rows and panel regions.
+/// Increase Contrast turns it into a full 1 pt separator, as AppKit does.
+struct SimDeckHairline: View {
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    var body: some View {
+        Rectangle()
+            .fill(Color(nsColor: .separatorColor))
+            .frame(height: contrast == .increased ? 1 : 0.5)
+            .accessibilityHidden(true)
+    }
+}
 
 /// The titled box every feature section uses, so the panel looks consistent:
 /// a coloured icon tile and a title, then the section's controls, on a glass card.
+/// In the dedicated device panel the card chrome is supplied by the surrounding
+/// content card instead, so `.plain` removes the nested surface and tightens padding.
 struct SectionCard<Content: View>: View {
     let title: String
     let systemImage: String
     @ViewBuilder var content: () -> Content
+    @Environment(\.sectionCardStyle) private var style
+    @Environment(\.sectionShowsBottomDivider) private var showsBottomDivider
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 8) {
-                SimDeckIconTile(systemImage: systemImage, color: SectionPalette.color(for: title))
-                Text(title)
-                    .font(.system(size: 13, weight: .semibold))
-                    .accessibilityAddTraits(.isHeader)
+        Group {
+            if style == .plain {
+                VStack(alignment: .leading, spacing: 9) {
+                    header
+                    content()
+                        .controlSize(.regular)
+                }
+                .padding(.vertical, 13)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .overlay(alignment: .bottom) {
+                    if showsBottomDivider {
+                        SimDeckHairline()
+                    }
+                }
+            } else {
+                VStack(alignment: .leading, spacing: 10) {
+                    header
+                    content()
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .simDeckCard()
             }
-            content()
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .simDeckCard()
+    }
+
+    private var header: some View {
+        HStack(spacing: 8) {
+            SimDeckSymbolBadge(
+                systemImage: systemImage,
+                color: SectionPalette.color(for: title),
+                size: style == .plain ? 20 : 21)
+            Text(title)
+                .font(.system(size: style == .plain ? 12.5 : 13, weight: .semibold))
+                .foregroundStyle(.primary)
+                .accessibilityAddTraits(.isHeader)
+        }
     }
 }
 
@@ -65,6 +137,34 @@ enum SectionPalette {
     }
 }
 
+/// Secondary controls folded under a compact disclosure so the primary actions of a
+/// section stay visible. Open by default only through `isExpanded` when a test or caller
+/// needs it; the disclosure itself is a standard accessibility button.
+struct AdvancedOptions<Content: View>: View {
+    let title: String
+    @ViewBuilder var content: () -> Content
+    @State private var isExpanded = false
+
+    init(title: String = "Advanced options", @ViewBuilder content: @escaping () -> Content) {
+        self.title = title
+        self.content = content
+    }
+
+    var body: some View {
+        DisclosureGroup(isExpanded: $isExpanded) {
+            VStack(alignment: .leading, spacing: 8) {
+                content()
+            }
+            .padding(.top, 6)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } label: {
+            Text(title)
+                .font(.caption.weight(.medium))
+                .foregroundStyle(.secondary)
+        }
+    }
+}
+
 /// A short grey explanation, for actions a device can't do.
 struct UnavailableNote: View {
     let text: String
@@ -75,6 +175,7 @@ struct UnavailableNote: View {
         Text(text)
             .font(.caption)
             .foregroundStyle(.secondary)
+            .lineSpacing(1.5)
             .fixedSize(horizontal: false, vertical: true)
     }
 }

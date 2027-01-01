@@ -12,14 +12,14 @@ struct ScreenshotSection: View {
 
     var body: some View {
         SectionCard(title: "Screenshot", systemImage: "camera") {
-            HStack(spacing: 8) {
-                Button("Take screenshot", action: takeScreenshot)
-                    .simDeckProminentButton()
-                    .disabled(hub.isBusy || hub.selectedDevice == nil)
-                Spacer(minLength: 4)
-                Toggle("Copy to clipboard", isOn: $copyToClipboard)
-                    .toggleStyle(.checkbox)
+            Button(action: takeScreenshot) {
+                Label("Take screenshot", systemImage: "camera").frame(maxWidth: .infinity)
             }
+            .controlSize(.large)
+            .simDeckProminentButton()
+            .disabled(hub.isBusy || hub.selectedDevice == nil)
+            Toggle("Copy to clipboard", isOn: $copyToClipboard)
+                .toggleStyle(.switch).controlSize(.small)
             if let lastFile {
                 HStack(spacing: 6) {
                     Text(lastFile.lastPathComponent)
@@ -45,6 +45,7 @@ struct ScreenshotSection: View {
             let name = ScreenshotNaming.fileName(deviceName: device.name, date: Date())
             let url = ScreenshotNaming.uniqueURL(in: folder, fileName: name)
             try await capable.takeScreenshot(on: device, to: url)
+            hub.workspace.captureFiles[device.id] = url
             lastFile = url
             guard copy else { return "Saved \(url.lastPathComponent)" }
             if ScreenshotClipboard.copy(fileAt: url) {

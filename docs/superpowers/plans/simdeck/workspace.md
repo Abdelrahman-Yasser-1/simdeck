@@ -6,6 +6,12 @@
 
 ### Panel
 
+**Standalone docking verified.** The user confirmed that the panel docks beside both the iOS Simulator in Device Hub and the standalone Android emulator. The per-device position menu supports automatic placement, left, right, below and free floating. PanelTests covers matching, placement, drag tracking and Spaces transitions.
+
+**Deferred** — [Android Studio embedded emulator docking](ANDROID-STUDIO.md) is a separate follow-up. It does not block standalone docking.
+
+**Remaining U01 work** — Verify multiple displays and interrupted Spaces gestures live. Keep the current tabs and minimum size until the new strip, spring transition and minimized tab are ready.
+
 Requires baseline checks. Shared interface requirement.
 
 | iOS | Android |

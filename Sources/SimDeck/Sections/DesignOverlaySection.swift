@@ -37,40 +37,6 @@ struct DesignOverlaySection: View {
                 }
                 .font(.callout)
 
-                if overlay.source?.isVector == true {
-                    UnavailableNote("PDFs are already in points, so the export scale doesn't apply.")
-                } else {
-                    Picker("Exported at", selection: Binding(
-                        get: { overlay.scale },
-                        set: { overlay.setScale($0) }
-                    )) {
-                        ForEach(DesignOverlayScale.allCases) { scale in
-                            Text(scale.title).tag(scale)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    .font(.callout)
-                }
-
-                Stepper(
-                    "Zoom \(overlay.zoomPercent)%",
-                    value: Binding(get: { overlay.zoomPercent }, set: { overlay.setZoomPercent($0) }),
-                    in: 25...400,
-                    step: 5)
-                    .font(.callout)
-
-                HStack {
-                    Toggle("Click-through", isOn: Binding(
-                        get: { overlay.clickThrough },
-                        set: { overlay.setClickThrough($0) }))
-                        .help("Clicks go to the simulator underneath instead of the overlay")
-                    Toggle("Lock position", isOn: Binding(
-                        get: { overlay.locked },
-                        set: { overlay.setLocked($0) }))
-                }
-                .toggleStyle(.checkbox)
-                .font(.callout)
-
                 HStack {
                     Button(overlay.isVisible ? "Hide overlay" : "Show overlay") { overlay.toggleVisible() }
                     Spacer()
@@ -80,6 +46,42 @@ struct DesignOverlaySection: View {
                             .monospacedDigit()
                             .foregroundStyle(.secondary)
                     }
+                }
+
+                AdvancedOptions(title: "Size & interaction") {
+                    if overlay.source?.isVector == true {
+                        UnavailableNote("PDFs are already in points, so the export scale doesn't apply.")
+                    } else {
+                        Picker("Exported at", selection: Binding(
+                            get: { overlay.scale },
+                            set: { overlay.setScale($0) }
+                        )) {
+                            ForEach(DesignOverlayScale.allCases) { scale in
+                                Text(scale.title).tag(scale)
+                            }
+                        }
+                        .pickerStyle(.segmented)
+                        .font(.callout)
+                    }
+
+                    Stepper(
+                        "Zoom \(overlay.zoomPercent)%",
+                        value: Binding(get: { overlay.zoomPercent }, set: { overlay.setZoomPercent($0) }),
+                        in: 25...400,
+                        step: 5)
+                        .font(.callout)
+
+                    HStack {
+                        Toggle("Click-through", isOn: Binding(
+                            get: { overlay.clickThrough },
+                            set: { overlay.setClickThrough($0) }))
+                            .help("Clicks go to the simulator underneath instead of the overlay")
+                        Toggle("Lock position", isOn: Binding(
+                            get: { overlay.locked },
+                            set: { overlay.setLocked($0) }))
+                    }
+                    .toggleStyle(.checkbox)
+                    .font(.callout)
                 }
 
                 UnavailableNote(overlay.clickThrough

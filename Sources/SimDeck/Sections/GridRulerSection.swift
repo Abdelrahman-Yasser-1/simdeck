@@ -38,33 +38,35 @@ struct GridRulerSection: View {
                     .font(.callout)
             }
 
-            Menu {
-                ForEach(DesignScreenPreset.all) { preset in
-                    Button(preset.title) { grid.setSize(preset.size) }
-                }
-            } label: {
-                Text("Size \(DesignFormat.points(grid.size.width)) × \(DesignFormat.points(grid.size.height)) pt")
-            }
-            .font(.callout)
-
-            HStack {
-                Toggle("Click-through", isOn: Binding(
-                    get: { grid.clickThrough },
-                    set: { grid.setClickThrough($0) }))
-                    .help("Clicks go to the simulator underneath instead of the grid")
-                Toggle("Lock position", isOn: Binding(
-                    get: { grid.locked },
-                    set: { grid.setLocked($0) }))
-            }
-            .toggleStyle(.checkbox)
-            .font(.callout)
-
             HStack {
                 Button(grid.isVisible ? "Hide grid" : "Show grid") { grid.toggleVisible() }
                 Spacer()
                 if grid.mark != nil {
                     Button("Clear mark") { grid.clearMark() }
                 }
+            }
+
+            AdvancedOptions(title: "Size & interaction") {
+                Menu {
+                    ForEach(DesignScreenPreset.all) { preset in
+                        Button(preset.title) { grid.setSize(preset.size) }
+                    }
+                } label: {
+                    Text("Size \(DesignFormat.points(grid.size.width)) × \(DesignFormat.points(grid.size.height)) pt")
+                }
+                .font(.callout)
+
+                HStack {
+                    Toggle("Click-through", isOn: Binding(
+                        get: { grid.clickThrough },
+                        set: { grid.setClickThrough($0) }))
+                        .help("Clicks go to the simulator underneath instead of the grid")
+                    Toggle("Lock position", isOn: Binding(
+                        get: { grid.locked },
+                        set: { grid.setLocked($0) }))
+                }
+                .toggleStyle(.checkbox)
+                .font(.callout)
             }
 
             if let pointer = grid.pointer {

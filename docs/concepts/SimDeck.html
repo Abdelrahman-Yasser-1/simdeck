@@ -1,0 +1,399 @@
+<!doctype html>
+<html lang="en"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SimDeck · Interactive design study</title>
+<style>
+*{box-sizing:border-box}body{--ink:#182234;--muted:#606e83;--line:#1526431a;--panel:#fff;--bg:#f3f5f9;--side:#f3f7fbe8;--blue:#1265dd;--wash:#e1edff;--good:#138064;--shadow:0 20px 60px #19335e30,0 3px 12px #11264816;--sky:#e6efff;--desk:linear-gradient(122deg,#c5defa,#e6ecfe 43%,#d6d9f8 75%,#c2e3f4);margin:0;font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased}body.dark{color-scheme:dark;--ink:#f3f5fb;--muted:#a8b4c7;--panel:#21242c;--side:#232934ef;--bg:#181c24;--line:#dedfff20;--blue:#7ab4ff;--wash:#25436a;--good:#5ad8b0;--sky:#283346;--desk:linear-gradient(125deg,#0e294b,#203769,#35315f 76%,#1e4255)}
+button,select,input{font:inherit;color:inherit}button,select{cursor:pointer}button{background:none;border:0;padding:0;display:inline-flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap;border-radius:8px;transition:background .14s,box-shadow .14s}button:hover{background:var(--line)}button:active{transform:translateY(1px)}button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #47a0ff;outline-offset:2px}button:disabled{opacity:.48;cursor:default}input,select{min-width:0;accent-color:var(--blue)}select,input:not([type=range]){border:1px solid var(--line);border-radius:8px;background:var(--panel);padding:7px 9px;font-size:13px}input{width:100%}h1,h2,h3,p{margin:0}h1{font-size:25px;letter-spacing:-.8px}h2{font-size:18px;letter-spacing:-.45px}h3{font-size:14px;letter-spacing:-.15px}p,small,.muted{color:var(--muted)}small,.tiny{font-size:12px}p{font-size:13px}b,strong{font-weight:600}svg{display:block;flex:none}.ico{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}.row,.between,.bar,header,footer,.seg,.brand,.device,.nav,.stack,.mac{display:flex;align-items:center;gap:10px}.between{justify-content:space-between}.stack{flex-direction:column;align-items:stretch}.grow{flex:1;min-width:0}.bar{gap:5px}.blue{color:var(--blue)}.good{color:var(--good)}.danger{color:#db4343}.center{text-align:center}.pad{padding:20px}.gap{height:14px}.logo{width:34px;height:34px;border-radius:9px;box-shadow:0 2px 5px #0a34621c}.brand strong{font-size:18px;letter-spacing:-.55px}.brand span{font-size:12px;color:var(--muted);border-left:1px solid var(--line);padding-left:12px}
+header{height:72px;background:var(--panel);padding:0 3vw;justify-content:space-between;border-bottom:1px solid var(--line)}.seg{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:3px;gap:2px}.seg button{padding:7px 12px;flex:1;font-weight:500;font-size:13px;border-radius:7px;color:var(--muted)}.seg button.sel{color:var(--ink);background:var(--panel);box-shadow:0 1px 4px #15264322,0 0 0 1px var(--line)}.seg .ico{width:15px;height:15px}.btn,.primary,.icon{min-height:33px;padding:6px 11px;box-shadow:0 1px 2px #1931560b;border:1px solid var(--line);background:var(--panel);font-size:13px;font-weight:500}.primary{background:#1168e8;color:white;border-color:#095ecf;box-shadow:0 2px 4px #095ecf30}.primary:hover{background:#095bc9}.icon{width:33px;padding:0}.flat{background:transparent;box-shadow:none;border:0}.wide{width:100%}.big{min-height:42px;font-size:14px;border-radius:10px}.stage{grid-template-columns:minmax(0,1fr);min-height:calc(100svh - 133px);padding:28px 4%;display:grid;place-items:center;background:var(--desk);position:relative;isolation:isolate;overflow:hidden}.stage:before,.stage:after{content:"";position:absolute;width:135vw;height:74vw;z-index:-1;transform:rotate(-26deg);border-radius:50%;border:1px solid #ffffff55;background:linear-gradient(90deg,#fff0,#ffffff32,#5a83fc28);pointer-events:none}.stage:before{left:-50vw;bottom:12%}.stage:after{left:6vw;top:40%;background:linear-gradient(175deg,#5476ed1a,#7fcdee3f)}
+.window,.float,dialog{box-shadow:var(--shadow);border:1px solid #ffffff59;outline:1px solid #1725491a;background:var(--panel);border-radius:19px;overflow:hidden}.window{display:flex;width:min(1170px,100%);height:clamp(660px,calc(100svh - 201px),865px);background:transparent;backdrop-filter:blur(32px)}aside{width:222px;background:var(--side);padding:0 12px 13px;overflow:auto;display:flex;flex-direction:column;gap:3px;border-right:1px solid var(--line)}.lights{display:flex;gap:8px;align-items:center}.lights i{background:#ff6159;border:1px solid #0001;width:12px;height:12px;border-radius:50%}.lights i+i{background:#ffbc30}.lights i+i+i{background:#28c840}.asidehead{height:58px;flex-shrink:0;padding:0 8px}.cap{color:var(--muted);font-size:11px;font-weight:650;letter-spacing:.65px;text-transform:uppercase;margin:18px 10px 6px}.nav,.device{width:100%;justify-content:flex-start;text-align:left;min-height:35px;padding:7px 10px;gap:11px;font-size:13.5px;letter-spacing:-.1px}.nav svg{color:var(--muted)}.nav.sel,.icon.sel,.tile.sel{background:var(--wash);color:var(--blue);font-weight:600}.nav.sel svg{color:inherit}.device{min-height:52px}.device.sel{background:var(--panel);box-shadow:0 1px 5px #16335a13,0 0 0 1px var(--line)}.device span{text-align:left}.device small{display:block;font-size:11px}.dot{width:8px;height:8px;display:inline-block;border-radius:50%;background:#26b481;box-shadow:0 0 0 3px #26b48118;flex:none}.device .ico{width:23px;height:26px}.bottom{margin-top:auto;padding-top:14px}.main{display:flex;flex-direction:column;min-width:0;flex:1;background:var(--panel)}.toolbar{min-height:62px;padding:0 21px;border-bottom:1px solid var(--line)}.kbd,kbd{border:1px solid var(--line);border-radius:5px;color:var(--muted);padding:1px 5px;font:11px -apple-system,sans-serif}.workspace{display:grid;grid-template-columns:minmax(0,1fr) 350px;min-height:0;flex:1}.canvas{background:radial-gradient(circle,var(--line) .95px,transparent 1.1px) 0 0/16px 16px,var(--bg);display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden;container-type:size}.inspector{border-left:1px solid var(--line);overflow:auto;background:var(--panel);padding:21px;scrollbar-width:thin}.inspector>h2{margin:0 0 14px}.inspector .seg button{padding:7px 4px}.info{font-size:12px;color:var(--muted)}.rule{height:1px;background:var(--line);margin:16px 0}.field{display:flex;gap:10px;align-items:center;justify-content:space-between;min-height:40px;font-size:13.5px}.field select{max-width:62%;padding:5px 8px}.toggle{background:#99a1b488;width:34px;border-radius:20px;flex:none;padding:3px;justify-content:start}.toggle:after{content:"";width:16px;height:16px;background:white;box-shadow:0 1px 3px #0003;border-radius:50%}.toggle.on{background:#1475f4;justify-content:end}.switches{display:flex;gap:9px}.swatch{width:25px;height:25px;border-radius:50%;border:1px solid var(--line)}.swatch.sel{box-shadow:0 0 0 2px var(--panel),0 0 0 4px var(--blue)}.swatch:hover{transform:scale(1.08)}
+.artboard{display:grid;place-items:center;height:calc(100% - 126px);width:calc(100% - 56px);border-radius:14px;position:relative;overflow:hidden}.phone{position:relative;width:228px;aspect-ratio: .488;container-type:inline-size;border-radius:15% / 7.3%;background:#101216;box-shadow:0 0 0 2px #82888b,0 0 0 3px #232529,0 20px 35px -8px #0e253b64;flex:none}.canvas .phone{width:min(41cqh,70cqw,245px,calc((100cqh - 158px)*.482))}.display{background:#fffcf7;position:absolute;inset:2.4% 4.5%;border-radius:12% / 5.8%;overflow:hidden;color:#192c2e}.android{border-radius:10% / 5%}.android .display{border-radius:8% / 4%}.bare,.bare .display{border-radius:0;box-shadow:none}.bare .display{inset:0}.status{position:absolute;inset:2% 7% auto;z-index:2;font-weight:650;font-size:4.3cqw;display:flex;justify-content:space-between;color:#122c38;align-items:center}.island{position:absolute;width:30%;height:3.7%;top:1.4%;left:35%;background:#0a0e11;border-radius:50px;z-index:3}.android .island{width:5%;height:2.5%;left:47.5%}.scenery{width:100%;height:57%;display:block}.phoneBody{padding:7cqw 7cqw 0}.phoneBody h3{font:600 10cqw/1.08 Georgia,serif;letter-spacing:-.6cqw}.phoneBody small{font-size:4.4cqw;color:#57706c}.eyebrow{font-size:3.6cqw;letter-spacing:.5cqw;font-weight:700;color:#38665b;margin-bottom:3cqw}.phoneBtn{margin-top:5cqw;background:#175c50;border-radius:8cqw;color:white;font-size:5cqw;font-weight:600;padding:3.5cqw;text-align:center}.home{height:1%;width:31%;background:#152a2c;position:absolute;bottom:2%;left:34.5%;border-radius:10px}.phoneTools{display:flex;align-items:center;justify-content:space-between;position:absolute;top:9%;left:6%;right:6%;color:white}.phoneTools b{font:italic 600 7cqw Georgia}.phoneTools svg{width:7cqw;height:7cqw}.canvasTop,.canvasBottom{position:absolute;display:flex;align-items:center;gap:8px;font-size:12px}.canvasTop{top:15px;left:22px;right:22px;justify-content:space-between}.canvasBottom{bottom:14px;background:var(--panel);box-shadow:0 2px 6px #18375a12;border:1px solid var(--line);border-radius:12px;padding:3px}.canvasBottom button{padding:5px 9px}.canvasBottom b{font-variant-numeric:tabular-nums;min-width:40px;text-align:center}.grid{position:absolute;inset:0;background:linear-gradient(#17cfff80 1px,transparent 1px),linear-gradient(90deg,#17cfff80 1px,transparent 1px);background-size:20px 20px;pointer-events:none}.badge{font-size:11px;border-radius:7px;padding:3px 7px;background:var(--wash);color:var(--blue);font-weight:600}.mini{width:42px;height:48px;display:grid;place-items:center;border-radius:7px;overflow:hidden}.mini .phone{width:17px;box-shadow:0 1px 2px #0004}.recent{padding:6px 0;gap:11px;text-align:left;display:flex;width:100%;font-size:13px;white-space:normal}.recent small{display:block}.recent strong{display:block}.caption{font-size:12px;text-align:center;margin-top:9px;color:var(--muted)}
+footer{justify-content:space-between;padding:0 3vw;min-height:61px;background:var(--panel);border-top:1px solid var(--line);font-size:13px}footer .row{flex-wrap:wrap;gap:8px}.pills{display:flex;gap:4px;align-items:center}.float{background:var(--panel);width:min(375px,100%);border-radius:17px}.pair{display:flex;align-items:center;justify-content:center;gap:34px;width:100%}.pair>.phone{width:min(32vw,292px)}.float .inspector{padding:16px;border:0;max-height:495px}.float .inspector h2{font-size:16px}.tabrow{padding:5px;margin:0 12px;display:flex;background:var(--bg);border-radius:13px;gap:3px}.tabrow button{flex:1;padding:9px 0;color:var(--muted)}.tabrow .sel{background:var(--panel);box-shadow:0 1px 5px #10234324;color:var(--blue)}.mac{justify-content:space-between;padding:14px 16px}.mac small{display:block}.float .mac .lights{gap:5px}.float .mac .lights i{width:10px;height:10px}.float .mac strong{font-size:13px}.popup{padding:8px}.popup .nav{min-height:39px}.popitem{background:var(--bg);padding:12px;border-radius:11px}.menuStage{width:min(960px,100%);min-height:630px;display:flex;flex-direction:column;align-items:end}.osbar{width:100%;padding:7px 14px;border-radius:10px;background:var(--side);font-size:13px;margin-bottom:8px}.osbar .logo{height:24px;width:24px}.menuStage .float{margin-right:6%;width:min(350px,94%)}.settings{width:min(790px,100%);height:550px}.settings .main{overflow:auto}.groupbox{border:1px solid var(--line);padding:5px 14px;background:var(--bg);border-radius:13px;margin:9px 0 22px}.groupbox .field{min-height:47px}.groupbox .field+.field{border-top:1px solid var(--line)}.setup{width:min(540px,100%);padding:30px;background:var(--panel)}.setup .logo{height:62px;width:62px;border-radius:16px;margin:12px auto 18px}.setup .primary{margin-top:22px}.setup .device{padding:12px}.empty{display:grid;place-items:center;flex:1;padding:24px}.empty section{max-width:380px}.empty h2{margin:14px auto 8px}.empty svg.hero{width:54px;height:54px;stroke-width:1.25;color:var(--blue);margin:auto}.notice{border:1px solid var(--line);padding:11px;border-radius:10px;font-size:12px;color:var(--muted);background:var(--bg);margin:10px 0}.scroll{overflow:auto}.listitem{display:block;width:100%;padding:11px 6px;text-align:left;white-space:normal;border-bottom:1px solid var(--line);font-size:13px}.listitem p{margin-top:5px}.chart{display:flex;gap:4px;align-items:end;height:100px;padding-top:10px;border-bottom:1px solid var(--line)}.chart i{flex:1;border-radius:4px 4px 0 0;background:#5794ef}.gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:16px}.shot .mini{width:100%;height:215px;border-radius:12px}.shot .phone{width:85px}.shot{display:block;white-space:normal;text-align:left;padding:5px}.shot h3{margin-top:9px}.toast{position:fixed;bottom:72px;left:50%;transform:translateX(-50%);border-radius:14px;box-shadow:var(--shadow);padding:13px 17px;background:var(--ink);color:var(--panel);font-size:13px;z-index:5;max-width:92vw}.toast:empty{display:none}dialog{color:var(--ink);padding:21px;width:min(460px,92%);max-height:84vh;overflow:auto}dialog::backdrop{background:#0f1b3560;backdrop-filter:blur(4px)}dialog h2{margin-bottom:5px}dialog p{margin:8px 0 16px}dialog .nav{height:44px}dialog .stack{margin-top:16px}.record{background:#d63848;color:white}.record:hover{background:#b41f31}.recording{color:#de3948;font-weight:650}
+@media(max-width:1070px){.window aside{width:184px}.stage{padding:20px 2%}.workspace{grid-template-columns:minmax(0,1fr) 312px}.brand span,header .seg svg,.optional{display:none}.inspector{padding:15px}.toolbar{padding:0 12px}.window{height:710px}.settings{height:550px}}
+@media(max-width:830px){header{flex-wrap:wrap;padding:12px;height:auto;gap:10px}header .seg{width:100%;order:3;overflow:auto}header .seg button{padding:6px 9px}.window{height:auto;min-height:620px;display:block}.window aside{width:100%;overflow:auto;flex-direction:row;padding:9px;align-items:center;gap:5px;border-bottom:1px solid var(--line)}aside .nav,aside .device{width:auto;min-height:36px;flex:none;padding:6px 10px}aside .device small,aside .cap,aside .bottom,.asidehead,.lights,.hideSmall{display:none}aside .device .ico{width:17px}.workspace{display:flex;flex-direction:column}.canvas{height:430px}.inspector{max-height:none;border:0}.toolbar{min-height:57px}.toolbar h2{font-size:16px}.main{min-height:500px}.pair{gap:20px;flex-direction:column}.pair>.phone{width:150px}.pair .float .inspector{max-height:none}.stage{padding:16px 10px}footer{padding:12px 14px;flex-wrap:wrap;gap:10px}.settings .main{min-height:0}.menuStage{min-height:0}.menuStage .float{margin:auto}.setup{padding:18px}.gallery{grid-template-columns:repeat(2,1fr)}.toolbar .btn{font-size:12px;padding:5px}.brand strong{font-size:16px}.toast{bottom:12px}.phoneTools b{font-size:6cqw}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media(min-width:831px) and (max-height:815px){
+header{height:60px}footer{min-height:48px}.stage{min-height:calc(100svh - 108px);padding:16px 3%}
+.window:not(.setup,.settings){height:max(546px,calc(100svh - 142px))}
+.asidehead{height:42px}.cap{margin-top:9px}.nav{min-height:31px;padding-block:5px}.device{min-height:45px}
+.toolbar{min-height:52px}.float .inspector{max-height:calc(100svh - 282px)}
+.pair>.phone{width:min(32vw,calc((100svh - 156px)*.488))}.inspector .rule{margin:11px 0}
+.inspector .field{min-height:36px}.menuStage{min-height:0}}
+@media(max-width:830px){.pair{flex-direction:column!important}}
+body.still *{transition:none!important}
+
+/* Light sits along the upper edge of the glass. Content stays on solid surfaces. */
+body{--glass:#f7fbff99;--rim:#ffffffdc;--shade:#38578423;--muted:#53637a;--desk:radial-gradient(ellipse 93% 107% at 10% -18%,#f1fdff 18%,#95e6ff 55%,#71bbff 68%,#c6eaff 68.4%,transparent 69%),radial-gradient(ellipse 145% 136% at 105% 135%,#ffead8 29%,#ffbbcf 39%,#cabdff 52%,#dfddff 52.2%,transparent 53%),linear-gradient(134deg,#267efb,#9fbaff 49%,#ffe4f0)}
+body.dark{--glass:#162137b8;--rim:#ffffff38;--shade:#03081e44;--muted:#b4bfd0;--desk:radial-gradient(ellipse 100% 110% at 10% -18%,#12419d,#0481b9 50%,#1357b5 68%,#498bf1 68.3%,transparent 69%),radial-gradient(ellipse 145% 136% at 105% 135%,#aa4888,#552e95 51%,#6755c3 52%,transparent 53%),linear-gradient(135deg,#04153a,#303070)}
+body.solid{--glass:var(--panel);--rim:var(--line)}
+.window,.float,dialog,.osbar,.tray{background:linear-gradient(126deg,#ffffff14,transparent 45%),var(--glass);backdrop-filter:saturate(155%) blur(32px);-webkit-backdrop-filter:saturate(155%) blur(32px);border:1px solid var(--rim);box-shadow:inset 0 1px 1px var(--rim),inset 0 -1px 2px #ffffff38,0 20px 54px var(--shade),0 3px 10px var(--shade);border-radius:26px}
+.window:not(.setup){padding:7px}.window .main{border-radius:20px;overflow:hidden;box-shadow:0 1px 8px var(--shade)}
+.window aside{background:transparent;border:0;padding-inline:9px 15px}
+aside .nav,aside .device{border-radius:13px}
+aside button.sel,.tabrow .sel,.tray .sel{background:var(--panel);box-shadow:0 2px 6px var(--shade),inset 0 1px var(--rim);color:var(--blue)}
+.seg,.seg button,.btn,.primary,.tabrow,.tabrow button,.icon,.tray button{border-radius:40px}
+.toolbar{border:0;background:var(--panel)}.toolbar .btn,.tray{box-shadow:0 2px 8px var(--shade)}
+.canvas{border-radius:16px;margin:0 0 9px 9px}.artboard,.groupbox{border-radius:16px}.workspace .inspector{border:0}
+.float .inspector{background:color-mix(in srgb,var(--panel) 87%,transparent);margin:10px 6px 6px;border-radius:20px}
+.tabrow{background:var(--line)}.settings .main{overflow:auto;background:var(--bg)}.settings .toolbar{background:var(--bg);position:sticky;top:0;z-index:1}.settings .groupbox{background:var(--panel);margin-bottom:16px}.settings .pad{padding-top:6px}.settings .field small{display:block;max-width:310px}
+.pair>.phone{touch-action:none;cursor:grab;user-select:none}.pair>.phone:active{cursor:grabbing}
+.tray{display:flex;align-items:center;padding:4px 7px;gap:4px;max-width:100%;flex-wrap:wrap;justify-content:center;margin:0 auto 16px;width:fit-content;font-size:13px}.tray button{padding:7px 10px}.pair{min-height:48vh}.pair.behind>.phone,.pair.behind:not(.pinned)>.float{filter:saturate(.4);opacity:.52}
+.pair>.float{position:relative}.pair>.phone{z-index:1}.pair.pinned>.float{z-index:2}
+#spacing{width:115px}.monitor{display:flex;flex-direction:column;min-height:0;flex:1;padding:0 17px 16px}
+.netbar,.metrics,.netsearch{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.netbar{padding:10px 0;border-top:1px solid var(--line)}.netbar .field{gap:6px;font-size:12px}
+.metrics{padding:12px 16px;background:var(--bg);border-radius:14px;gap:10px 24px;font-size:13px}.metrics b{font-size:17px;margin-right:4px;letter-spacing:-.45px}
+.split{display:grid;grid-template-columns:minmax(300px,1.05fr) minmax(290px,1fr);flex:1;min-height:0;margin-top:16px}
+.stream,.detail{min-width:0;overflow:auto;scrollbar-width:thin}.stream{padding-right:16px}.detail{border-left:1px solid var(--line);padding:4px 0 0 18px}
+.netsearch{position:sticky;top:0;background:var(--panel);padding:0 1px 10px;z-index:1}.netsearch input{flex:1;min-width:110px;border-radius:20px;background:var(--bg)}.netsearch .seg button{padding:5px 9px}
+.req{width:100%;display:grid;grid-template-columns:39px minmax(0,1fr) auto;gap:10px;padding:12px 10px;text-align:left;border-radius:13px;font-size:13px}
+.req.sel{background:var(--wash);color:var(--ink)}.req small,.endpoint{display:block;overflow:hidden;text-overflow:ellipsis;font-weight:400}.req span{min-width:0;overflow:hidden;text-overflow:ellipsis}.req span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.code{font:600 12px ui-monospace,monospace;background:color-mix(in srgb,currentColor 10%,transparent);padding:6px 0;text-align:center;border-radius:8px}
+.detail pre{padding:14px;border-radius:13px;background:var(--bg);white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.7 ui-monospace,monospace}.detail .field{border-bottom:1px solid var(--line);font-size:13px}.detail .seg{margin:18px 0}.timing{display:grid;grid-template-columns:76px 1fr 66px;align-items:center;gap:7px;margin:13px 0;font-size:12px;text-align:right}.timing span{text-align:left}.timing div{background:var(--bg);border-radius:8px}.timing i{display:block;height:8px;border-radius:8px}
+@media(min-width:831px){.settings{height:min(650px,calc(100svh - 150px));min-height:480px}.pair>.float .inspector{max-height:clamp(300px,calc(100svh - 365px),495px)}}
+@media(max-width:945px){.split{grid-template-columns:1fr;overflow:auto}.stream{max-height:310px;min-height:245px;padding:0}.detail{padding:18px 0;border:0;overflow:visible}.monitor{padding:0 10px 12px}}
+@media(max-width:830px){.canvas{margin:0}.window aside{padding:6px}.pair{flex-direction:column!important}.metrics{gap:10px}.tray{margin-bottom:20px}.settings .field small{max-width:190px}.netbar{gap:5px}.netbar .grow{flex-basis:100%}.settings .pad{padding:10px}.settings .field{padding-block:6px}.split{display:block}.netsearch{position:static}}
+
+.settings .field{padding-block:6px}.settings .field small{margin-top:2px}
+@media(min-width:831px){.pair>.phone{width:min(32vw,292px,calc((100svh - 224px)*.488))}}
+</style>
+<body><header id="top"></header><main class="stage" id="app"></main><footer id="foot"></footer><dialog id="dialog"></dialog><div id="toast" class="toast" role="status"></div>
+<script>
+const $=id=>document.getElementById(id),logo='<img class="logo" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMDI0IiBoZWlnaHQ9IjEwMjQiIHZpZXdCb3g9IjAgMCAxMDI0IDEwMjQiPjxkZWZzPgo8bGluZWFyR3JhZGllbnQgaWQ9ImhsIiB4MT0iMCIgeTE9IjAiIHgyPSIwIiB5Mj0iMSI+CiA8c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiNmZmYiIHN0b3Atb3BhY2l0eT0iMC45NSIvPjxzdG9wIG9mZnNldD0iMC40NSIgc3RvcC1jb2xvcj0iI2ZmZiIgc3RvcC1vcGFjaXR5PSIwLjE1Ii8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjZmZmIiBzdG9wLW9wYWNpdHk9IjAuNDUiLz48L2xpbmVhckdyYWRpZW50Pgo8bGluZWFyR3JhZGllbnQgaWQ9ImdsYXNzVyIgeDE9IjAiIHkxPSIwIiB4Mj0iMSIgeTI9IjEiPgogPHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjRjhGQUZGIiBzdG9wLW9wYWNpdHk9IjAuOTIiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNEQ0U2RkYiIHN0b3Atb3BhY2l0eT0iMC43OCIvPjwvbGluZWFyR3JhZGllbnQ+CjxsaW5lYXJHcmFkaWVudCBpZD0ic2hlZW4iIHgxPSIwIiB5MT0iMCIgeDI9IjAiIHkyPSIxIj4KIDxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iI2ZmZiIgc3RvcC1vcGFjaXR5PSIwLjM1Ii8+PHN0b3Agb2Zmc2V0PSIwLjUiIHN0b3AtY29sb3I9IiNmZmYiIHN0b3Atb3BhY2l0eT0iMCIvPjwvbGluZWFyR3JhZGllbnQ+CjxsaW5lYXJHcmFkaWVudCBpZD0iYmdEIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+CiA8c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiMxRDRFRDgiLz48c3RvcCBvZmZzZXQ9IjAuNTUiIHN0b3AtY29sb3I9IiMyNTYzRUIiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMwNkI2RDQiLz48L2xpbmVhckdyYWRpZW50PjxsaW5lYXJHcmFkaWVudCBpZD0iZ0dyZWVuIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+CiA8c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiM2RUU3QjciIHN0b3Atb3BhY2l0eT0iMC44Ii8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMTBCOTgxIiBzdG9wLW9wYWNpdHk9IjAuNTUiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48Zz4KPHJlY3QgeD0iMTAwIiB5PSIxMDAiIHdpZHRoPSI4MjQiIGhlaWdodD0iODI0IiByeD0iMTg1IiBmaWxsPSJ1cmwoI2JnRCkiLz4KPHJlY3QgeD0iMTAwIiB5PSIxMDAiIHdpZHRoPSI4MjQiIGhlaWdodD0iNDEyIiByeD0iMTg1IiBmaWxsPSJ1cmwoI3NoZWVuKSIgb3BhY2l0eT0iMC42Ii8+CjxyZWN0IHg9IjEwNCIgeT0iMTA0IiB3aWR0aD0iODE2IiBoZWlnaHQ9IjgxNiIgcng9IjE4MSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJ1cmwoI2hsKSIgc3Ryb2tlLXdpZHRoPSI2IiBvcGFjaXR5PSIwLjciLz4KPC9nPjxnIHRyYW5zZm9ybT0icm90YXRlKC0xMiA0MDUgNTMwKSI+CjxyZWN0IHg9IjI1NS4wIiB5PSIyNjAuMCIgd2lkdGg9IjMwMCIgaGVpZ2h0PSI1NDAiIHJ4PSI1NiIgZmlsbD0idXJsKCNnR3JlZW4pIi8+CjxyZWN0IHg9IjI3My4wIiB5PSIyNzguMCIgd2lkdGg9IjI2NC4wIiBoZWlnaHQ9IjUwNC4wIiByeD0iNDQuODAwMDAwMDAwMDAwMDA0IiBmaWxsPSIjRDFGQUU1IiBvcGFjaXR5PSIwLjE0Ii8+CjxyZWN0IHg9IjI1OC4wIiB5PSIyNjMuMCIgd2lkdGg9IjI5NCIgaGVpZ2h0PSI1MzQiIHJ4PSI1MyIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJ1cmwoI2hsKSIgc3Ryb2tlLXdpZHRoPSI3IiBvcGFjaXR5PSIwLjkiLz4KPGNpcmNsZSBjeD0iNDA1IiBjeT0iMzAwLjUiIHI9IjEzLjUiIGZpbGw9IiMwQjEyMjAiIG9wYWNpdHk9IjAuNTUiLz4KPC9nPjxnIHRyYW5zZm9ybT0icm90YXRlKDkgNTk4IDUwNSkiPgo8cmVjdCB4PSI0NDMuMCIgeT0iMjIwLjAiIHdpZHRoPSIzMTAiIGhlaWdodD0iNTcwIiByeD0iODAiIGZpbGw9InVybCgjZ2xhc3NXKSIvPgo8cmVjdCB4PSI0NjEuNiIgeT0iMjM4LjYiIHdpZHRoPSIyNzIuOCIgaGVpZ2h0PSI1MzIuOCIgcng9IjY0LjAiIGZpbGw9IiNmZmYiIG9wYWNpdHk9IjAuMTQiLz4KPHJlY3QgeD0iNDQ2LjAiIHk9IjIyMy4wIiB3aWR0aD0iMzA0IiBoZWlnaHQ9IjU2NCIgcng9Ijc3IiBmaWxsPSJub25lIiBzdHJva2U9InVybCgjaGwpIiBzdHJva2Utd2lkdGg9IjciIG9wYWNpdHk9IjAuOSIvPgo8cmVjdCB4PSI1NDUuMyIgeT0iMjQ4LjUiIHdpZHRoPSIxMDUuNCIgaGVpZ2h0PSIzMS4zNSIgcng9IjE1LjY3NSIgZmlsbD0iIzBCMTIyMCIgb3BhY2l0eT0iMC41NSIvPjxyZWN0IHg9IjUzNi4wIiB5PSI3NDQuNCIgd2lkdGg9IjEyNC4wIiBoZWlnaHQ9IjkuMTIwMDAwMDAwMDAwMDAxIiByeD0iNC41NjAwMDAwMDAwMDAwMDA1IiBmaWxsPSIjZmZmIiBvcGFjaXR5PSIwLjc1Ii8+CjwvZz48ZyB0cmFuc2Zvcm09InJvdGF0ZSg5IDU5OCA1MDUpIj48cmVjdCB4PSI0NzQuMCIgeT0iMzgxLjAiIHdpZHRoPSIxMjQuMCIgaGVpZ2h0PSIyOC4wIiByeD0iMTQuMCIgZmlsbD0iIzk0QTNCOCIgb3BhY2l0eT0iMC41NSIvPjxyZWN0IHg9IjYzMC4wIiB5PSIzNjguMCIgd2lkdGg9IjkyLjAiIGhlaWdodD0iNTQuMCIgcng9IjI3LjAiIGZpbGw9IiNGOTczMTYiLz48Y2lyY2xlIGN4PSI2OTUuMCIgY3k9IjM5NS4wIiByPSIyMi4wIiBmaWxsPSIjZmZmIi8+PHJlY3QgeD0iNDc0LjAiIHk9IjQ4NS4wIiB3aWR0aD0iMTI0LjAiIGhlaWdodD0iMjguMCIgcng9IjE0LjAiIGZpbGw9IiM5NEEzQjgiIG9wYWNpdHk9IjAuNTUiLz48cmVjdCB4PSI2MzAuMCIgeT0iNDcyLjAiIHdpZHRoPSI5Mi4wIiBoZWlnaHQ9IjU0LjAiIHJ4PSIyNy4wIiBmaWxsPSIjQ0JENUUxIi8+PGNpcmNsZSBjeD0iNjU3LjAiIGN5PSI0OTkuMCIgcj0iMjIuMCIgZmlsbD0iI2ZmZiIvPjxyZWN0IHg9IjQ3NC4wIiB5PSI1ODkuMCIgd2lkdGg9IjEyNC4wIiBoZWlnaHQ9IjI4LjAiIHJ4PSIxNC4wIiBmaWxsPSIjOTRBM0I4IiBvcGFjaXR5PSIwLjU1Ii8+PHJlY3QgeD0iNjMwLjAiIHk9IjU3Ni4wIiB3aWR0aD0iOTIuMCIgaGVpZ2h0PSI1NC4wIiByeD0iMjcuMCIgZmlsbD0iIzNCODJGNiIvPjxjaXJjbGUgY3g9IjY5NS4wIiBjeT0iNjAzLjAiIHI9IjIyLjAiIGZpbGw9IiNmZmYiLz48L2c+PC9zdmc+" alt="">';
+
+const paths={
+phone:'M7 2h10q2 0 2 2v16q0 2-2 2H7q-2 0-2-2V4q0-2 2-2M10 5h4m-3 14h2',
+screen:'M3 4h18v13H3zM8 21h8m-4-4v4',
+dock:'M3 4h18v16H3zM14 4v16M17 8h1m-1 4h1',
+menu:'M2 5h20v4H2zM6 13h12v7H6z',capture:'M3 7h4l2-3h6l2 3h4q1 0 1 2v9q0 2-2 2H4q-2 0-2-2V9q0-2 1-2M16 13a4 4 0 1 1-8 0 4 4 0 0 1 8 0',
+video:'M3 6h12v12H3zM15 10l6-3v10l-6-3',
+design:'M4 4h16v16H4zM12 2v20M6 7h3m-3 3h3m-3 3h3m-3 3h3',
+apps:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM17.5 14v7M14 17.5h7',
+access:'M14 4a2 2 0 1 1-4 0 2 2 0 0 1 4 0M3 8l9 2 9-2m-9 2v4l-5 8m5-8 5 8',
+network:'M2 12h5l3-9 4 18 3-9h5',tools:'M3 6h4m4 0h10M3 18h10m4 0h4M11 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0M17 18a2 2 0 1 1-4 0 2 2 0 0 1 4 0',
+library:'M3 5h18v15H3zM3 16l5-5 4 4 3-3 6 6M16 9h.1',chart:'M4 3v17h17M9 15v-4m5 4V5m5 10V8',
+settings:'M10 2h4l1 3 3-1 2 2-1 3 3 1v4l-3 1 1 3-2 2-3-1-1 3h-4l-1-3-3 1-2-2 1-3-3-1v-4l3-1-1-3 2-2 3 1zM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
+moon:'M21 14A9 9 0 0 1 10 3a9.3 9.3 0 1 0 11 11',sun:'M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1',
+check:'M4 12l5 5L20 6',right:'M9 5l7 7-7 7',left:'M15 5l-7 7 7 7',up:'M6 14l6-6 6 6',search:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0m-2 5 6 6',plus:'M5 12h14M12 5v14',minus:'M5 12h14',x:'M5 5l14 14M5 19 19 5',pin:'M9 4l11 11m-9-9-5 7-2 1 6 6 1-2 7-5M7 17l-5 5',
+more:'M5 12h.2m6.8 0h.2m6.8 0h.2',expand:'M5 10V5h5m4 0h5v5m0 4v5h-5m-4 0H5v-5',share:'M12 3v12M7 8l5-5 5 5M5 12H3v9h18v-9h-2',save:'M5 4h14v17l-7-5-7 5z',
+info:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 11v5m0-9v.3',
+copy:'M8 8h12v13H8zM4 16V3h12',loc:'M19 10q0 4-7 12-7-8-7-12a7 7 0 1 1 14 0M14 10a2 2 0 1 1-4 0 2 2 0 0 1 4 0',
+reload:'M4 11a8 8 0 1 1 2 7M4 5v6h6',setup:'M12 2l2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5z',
+folder:'M2 6h7l2 2h11v12H2z',terminal:'M4 6l6 6-6 6m9 0h7',play:'M7 4l12 8-12 8z',stop:'M6 6h12v12H6z',heart:'M12 21L3 12C-2 3 9 1 12 7c3-6 14-4 9 5Z'};
+const I=(k,c='')=>k?'<svg aria-hidden="true" class="ico '+c+'" viewBox="0 0 24 24"><path d="'+paths[k]+'"/></svg>':'';
+const B=(label,action,icon='',cls='btn',title='')=>'<button class="'+cls+'" data-do="'+action+'" '+(title?'title="'+title+'" aria-label="'+title+'"':'')+'>'+I(icon)+label+'</button>';
+const X=(name,action,title,cls='')=>B('',action,name,'icon flat '+cls,title);
+const seg=(arr,active,prefix)=>'<div class="seg">'+arr.map((a,i)=>B(a,prefix+i,'',active===i?'sel':'')).join('')+'</div>';
+const rule='<div class="rule"></div>', gap='<div class="gap"></div>',lights='<div class="lights" aria-hidden="true"><i></i><i></i><i></i></div>',dot='<i class="dot"></i>';
+const names=['Workspace','Docked panel','Menu bar','Settings','Setup'],icons=['screen','dock','menu','settings','setup'],titles=['Capture','Design','App actions','Accessibility','Network','Device tools','Library','Build insights'],keys=['capture','design','apps','access','network','tools','library','chart'];
+const devices=[['iPhone 13 mini','iOS 26.3','1080 × 2340','com.trails.ios'],['Pixel 10','Android 17','1080 × 2424','com.trails.android']];
+let view=0,tool=0,dev=0,theme=false,compact=false,mode=0,zoom=100,setting=0,stage=0,connected=true,rec=null,appNames=devices.map(x=>x[3]),notes=false;
+const options={'Device frame':true,'Clean status bar':true,'Device shadow':true,'Copy to clipboard':false,'Show touches':true,'Microphone':false,'Grid':false,'Rulers':false,'Pin':true,'Menu bar icon':true,'Dock icon':true,'Launch at login':false,'Include system logs':false,'Follow active device':false,'Reduce motion':false,'Show thumbnail':true,'High contrast':false,'Bold text':false,'Dark appearance':false,'Save originals':true};
+let colors=['linear-gradient(145deg,#bedafa,#d8d6fc 55%,#f2ddfb)','linear-gradient(140deg,#9ae4db,#d5f5df)','linear-gradient(130deg,#ffc3ab,#ffe2b4)','linear-gradient(135deg,#53586a,#171f33)','#fff','transparent'],color=0;
+const opts={'Format':['PNG','JPEG'],'Aspect ratio':['Fit device','1:1','16:9'],'Position':['Automatic','Left','Right','Below','Free floating'],'Frame rate':['30 fps','60 fps','120 fps'],'Text size':['Default','Large','Extra large'],'Speed':['Full speed','3G','Edge','Offline'],'Locale':['English (US)','Arabic (Egypt)','French'],'Save to':['Desktop','Downloads','Pictures'],'Theme':['System','Light','Dark'],'Scale':['100%','75%','50%'],'Editor':['Claude Code','Codex','Cursor','OpenCode'],'Retention':['This session','24 hours','7 days']};
+const choice={};const val=k=>choice[k]||opts[k][0];
+let files=[{name:'Trail detail',d:0,c:0,format:'PNG',time:'2 min ago'},{name:'Explore',d:1,c:1,format:'MP4',time:'18 min ago'},{name:'Saved trails',d:0,c:2,format:'PNG',time:'Yesterday'}];
+const field=(key,v)=>'<div class="field"><span>'+key+'</span>'+v+'</div>';
+const toggle=k=>field(k,B('','toggle:'+k,'','toggle '+(options[k]?'on':''),k).replace('<button','<button role="switch" aria-checked="'+!!options[k]+'"'));
+const pick=k=>field(k,'<select aria-label="'+k+'" data-select="'+k+'">'+opts[k].map(x=>'<option '+(x===val(k)?'selected':'')+'>'+x+'</option>').join('')+'</select>');
+const swatches=(active,prefix)=>'<div class="switches">'+colors.map((c,i)=>'<button aria-label="'+['Glacier','Mint','Apricot','Slate','White','Clear'][i]+'" title="'+['Glacier','Mint','Apricot','Slate','White','Clear'][i]+'" class="swatch '+(active===i?'sel':'')+'" data-do="'+prefix+i+'" style="background:'+c+'">'+(i===5?'∅':'')+'</button>').join('')+'</div>';
+const art=`<svg class="scenery" viewBox="0 0 240 290" preserveAspectRatio="xMidYMid slice" aria-label="Illustrated alpine lake" role="img">
+<defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#89c7df"/><stop offset=".74" stop-color="#ffdbb1"/></linearGradient><linearGradient id="water" x2=".2" y2="1"><stop stop-color="#77d4cb"/><stop offset="1" stop-color="#108181"/></linearGradient>
+<path id="pine" d="M0 0l-3 10h1L-6 20h2l-6 12h3l-5 11h24l-5-11h3L4 20h2L2 10h1Z"/></defs>
+<path fill="url(#sky)" d="M0 0h240v300H0z"/><circle cx="169" cy="90" r="28" fill="#fff3c7"/>
+<path d="M20 98q9-8 24-6t19-4q12 0 16 5l30 3m29-18 28-5 36 3 10 4" fill="#fff7df" opacity=".7"/>
+<path fill="#839ab0" d="M0 159l39-40 20 14 42-24 20 29 44-11 46-30 42 39v65H0"/>
+<path fill="#477582" d="M-5 113l34 21 25-20 15-2 26-34 29 42 10-1 15 22 31 14 70 48H0"/>
+<path fill="#f8f4e5" d="M28 135l26-21 15-2 26-34 29 42 10-1 15 22-20-10-4 5-12-15-7 3-17-23-4 17-6-2-12 15 2-10-11 3-5-4Z"/>
+<path fill="#244e60" d="M95 78l-6 24 7 11-14 23-4 17 23-28-2 17 29 30-22-48 2-9-8-19zm142 23-43 61-18 4-24 26h88"/>
+<path d="M0 142l60 24 51 27 77 6H0" fill="#598e84"/><path fill="url(#water)" d="M0 197h240v94H0z"/>
+<path fill="#174e50" d="M0 151l42 26 43 13 36 10-76 7-45 13m240-76-35 25-57 27-29 5 52 3 69-4"/>
+<path fill="#12545c" opacity=".3" d="M0 210l61-4 34 12 75-15 68-3-80 24-41 2-42 19-46-9Z"/>
+<path fill="none" stroke="#c7f6de" opacity=".76" d="M59 211h54m44 6h39m-87 9h48m-94 6h28m-5 17h45m19-12h34m-72 26h38m-14-57h40"/>
+<g fill="#0b4141">${Array.from({length:26},(_,i)=>'<use href="#pine" transform="translate('+(i<13?i*6:240-(i-13)*5)+' '+(194-(i%13<5?40:16)-(i*7%13))+') scale('+(i%13<5?1.1:.55)+')"/>').join('')}</g>
+<path fill="#245449" d="M0 235l60 28 77 31H0M240 213l-42 30-43 16-36 38h121"/>
+<g fill="#0b3638"><use href="#pine" transform="translate(19 156) scale(3.2)"/><use href="#pine" transform="translate(45 198) scale(2.3)"/><use href="#pine" transform="translate(226 134) scale(3.8)"/><use href="#pine" transform="translate(204 179) scale(2.4)"/><use href="#pine" transform="translate(166 226) scale(1.6)"/></g>
+<path fill="#e5a356" d="M0 253l42 18 66 21H0m240-46-35 11-25 22-49 16h109"/><path fill="#113432" d="M0 261l26 16 66 15H0m240-34-38 21-43 14h81"/>
+</svg>`;
+function phone(d=dev,bare=false){return `<div class="phone ${d?'android':''} ${bare?'bare':''}"><div class="display"><div class="status"><span>${options['Clean status bar']?'9:41':'14:27'}</span><span>▴ ▰</span></div><div class="island"></div>${art}<div class="phoneTools">${I('left')}${I('heart')}</div><div class="phoneBody"><div class="eyebrow">BANFF · CANADA</div><h3>Moraine Lake</h3><small>4.8 km &nbsp;·&nbsp; 1 h 20 min &nbsp;·&nbsp; Easy</small><div class="phoneBtn">Start hike &nbsp; ↗</div></div><div class="home"></div></div></div>`}
+function mini(f){return '<div class="mini" style="background:'+colors[f.c]+'">'+phone(f.d,f.frame===false)+'</div>'}
+function device(i){return B('<span class="grow">'+devices[i][0]+'<small>'+devices[i][1]+'</small></span>'+(connected?dot:''),'dev:'+i,'phone','device '+(i===dev?'sel':''))}
+function topNav(){return '<div class="brand">'+logo+'<strong>SimDeck</strong><span>Design preview</span></div><nav aria-label="Surfaces" class="seg">'+names.map((n,i)=>B(n,'view:'+i,icons[i],view===i?'sel':'')).join('')+'</nav><div class="bar">'+X(theme?'sun':'moon','theme','Switch appearance')+B('Design notes','notes','info','btn')+'</div>'}
+function recent(n=2){return files.slice(0,n).map((f,i)=>B(mini(f)+'<div class="grow"><strong>'+f.name+'</strong><small>'+f.format+' · '+f.time+'</small></div>'+I('right','muted'),'edit:'+i,'','recent')).join('')||'<p>Your next capture will appear here.</p>'}
+function side(){return '<aside><div class="between asidehead">'+lights+X('search','search','Find an action')+'</div><div class="cap">Devices</div>'+devices.map((_,i)=>device(i)).join('')+'<div class="cap">Tools</div>'+titles.map((t,i)=>(i===6?'<div class="cap">History</div>':'')+B(t,'tool:'+i,keys[i],'nav '+(tool===i?'sel':''))).join('')+'<div class="bottom">'+B('Settings','view:3','settings','nav')+'</div></aside>'}
+function canvas(){return `<div class="canvas"><div class="canvasTop"><div class="row">${dot}<b>${devices[dev][0]}</b><span class="muted">${devices[dev][1]}</span></div>${B('Switch','switch','','flat blue tiny')}</div><div class="artboard" style="background:${tool===0?colors[color]:'transparent'}"><div style="transform:scale(${zoom/100}) ${rotated?'rotate(90deg) scale(.66)':''};${options['Device shadow']?'':'--noshadow:none'}">${phone(dev,tool===0&&!options['Device frame'])}</div>${tool===1&&options.Grid?'<div class="grid"></div>':''}${tool===1&&options.Rulers?'<div style="position:absolute;inset:20%;border:1px dashed #ec3a70"></div>':''}${tool===3&&audited?'<div style="position:absolute;top:11%;right:26%;border:2px solid orange;border-radius:50%;height:32px;width:32px"></div>':''}</div>
+<div class="canvasBottom">${X('minus','zoom:-10','Zoom out')}<b>${zoom}%</b>${X('plus','zoom:10','Zoom in')}${X('expand','fit','Fit device')}${X('reload','rotate','Rotate preview')}</div></div>`}
+let rotated=false,audited=false,deviceMode=0;
+const action=(label,icon,id,extra='')=>B('<span class="grow" style="text-align:left">'+label+'</span>'+extra+I('right','muted'),id,icon,'nav');
+function capture(){return seg(['Screenshot','Video','GIF'],mode,'mode:')+gap+captureButton()+'<div class="caption">'+(rec?'Recording on '+devices[rec.dev][0]:devices[dev][2]+' px &nbsp;·&nbsp; '+(mode?['','MP4','GIF'][mode]:val('Format'))+' &nbsp;·&nbsp; '+val('Save to'))+'</div>'+rule+(mode===0?pick('Format'):pick('Frame rate'))+pick('Aspect ratio')+rule+'<h3>Appearance</h3>'+toggle('Device frame')+toggle('Device shadow')+toggle('Clean status bar')+'<div class="field">Background'+swatches(color,'color:')+'</div>'+rule+(mode?toggle('Show touches')+(mode===1?toggle('Microphone'):''):toggle('Copy to clipboard'))+rule+'<div class="between"><h3>Recent captures</h3>'+B('View all','tool:6','','flat blue tiny')+'</div>'+gap+recent(view===1?1:2)}
+function captureButton(){return B(rec?'Stop recording <span class="timer"></span>':mode?'Start '+(mode===1?'recording':'GIF'):'Take screenshot','capture',rec?'stop':mode?'video':'capture','primary wide big '+(rec?'record':''))}
+function appTools(){return '<h3>Target app</h3>'+gap+B('<span class="grow" style="text-align:left">Trails<small style="display:block">'+appNames[dev]+'</small></span>'+I('right'),'app','apps','btn wide')+rule+action('Launch','play','demo:Opened Trails')+action('Relaunch','reload','demo:Relaunched Trails')+pick('Locale')+rule+'<h3>Test a flow</h3>'+gap+'<label>Deep link<input id="url" value="trails://places/moraine-lake"></label>'+gap+B('Open link','link','right','primary wide')+gap+action('Push notification','send','push')+action('Permissions','settings','permissions')+action('App data','folder','data')+rule+B('Uninstall Trails…','uninstall','','btn danger wide')}
+paths.send='M2 10l20-8-8 20-3-9zM11 13 22 2'
+function inspector(){let body='';
+switch(tool){
+case 0:body=capture();break;
+case 1:body='<h3>Reference image</h3>'+gap+'<label class="btn wide big" style="display:block;border-style:dashed;text-align:center;cursor:pointer">Choose design file<input type="file" id="designfile" accept="image/*" hidden></label>'+gap+'<label>Overlay opacity<input type="range" id="opacity" value="'+opacity+'"></label>'+rule+toggle('Grid')+toggle('Rulers')+rule+action('Color picker','design','palette')+action('Slow animations','play','speed')+gap+B('Reset overlays','resetdesign','reload','btn wide');break;
+case 2:body=appTools().replaceAll('Trails',appName());break;
+case 3:body=pick('Text size')+toggle('Bold text')+toggle('High contrast')+rule+'<h3>Screen audit</h3>'+gap+(audited?'<div class="between"><h1 class="good">86 / 100</h1><span class="badge">2 findings</span></div>'+gap+action('Small favorite button','heart','finding:0')+action('Low contrast text','info','finding:1')+gap+B('Copy findings','copy:audit','copy','btn wide')+gap:'<p>Check labels, tap targets and contrast on this screen.</p>'+gap)+B(audited?'Run again':'Run audit','audit','access','primary wide big')+rule+action('Reading order','right','reading');break;
+case 4:body=briefNet();break;
+case 5:body=seg(['Environment','Hardware'],deviceMode,'hardware:')+gap+(deviceMode?['Home','Lock','Shake','Biometrics','Volume up','Volume down'].concat(dev?['Incoming SMS','Incoming call','Battery & signal','Snapshots']:[]).map(a=>action(a,'tools','demo:'+a)).join(''):toggle('Dark appearance')+action('Status bar','phone','status')+action('Simulate location','loc','location')+action('Saved routes','library','routes')+rule+action('Install app','apps','install')+action('Keyboard shortcuts','settings','setting:3'))+rule+B('Disconnect device','disconnect','x','btn wide danger');break;
+}
+return '<section class="inspector"><h2>'+(view===0?['Output','Overlay controls','App controls','Display & audit','Traffic','Environment & input'][tool]:titles[tool])+'</h2>'+body+'</section>'}
+
+function workspace(){return '<section class="window">'+side()+'<div class="main"><div class="between toolbar"><h2>'+titles[tool]+'</h2><div class="bar">'+(rec?B('Stop • <span class="timer"></span>','capture','stop','btn record'):'')+B('<span class="optional">Find action</span><kbd>⌘ K</kbd>','search','search','btn hideSmall')+B('Dock panel','view:1','dock','btn')+X('more','more','Workspace options')+'</div></div>'+(!connected?empty():tool===4?monitor():tool===6?gallery():tool===7?builds():'<div class="workspace">'+canvas()+inspector()+'</div>')+'</div></section>'}
+function empty(){return '<div class="empty"><section class="center">'+I('phone','hero')+gap+'<h2>Waiting for a device</h2><p>Launch a simulator or emulator. Your tools and saved captures will be here when it connects.</p>'+gap+B('Reconnect '+devices[dev][0],'connect','reload','primary big')+gap+B('Check tool paths','setting:2','settings','flat blue')+'</section></div>'}
+function gallery(){return '<div class="scroll pad"><div class="between"><h3>'+files.length+' captures</h3>'+B('New capture','tool:0','plus','btn')+'</div>'+gap+'<div class="gallery">'+files.map((f,i)=>B(mini(f)+'<h3>'+f.name+'</h3><small>'+devices[f.d][0]+' · '+f.format+'</small>','edit:'+i,'','shot')).join('')+'</div></div>'}
+function builds(){return '<div class="scroll pad"><div class="between"><h2>Trails · Debug</h2><span class="badge">Local history</span></div>'+gap+'<p>Build duration in seconds · Last 14 runs</p>'+gap+'<h1>18.2 s <small class="good">↓ 12% this week</small></h1><div class="chart">'+[82,72,83,67,100,68,54,49,68,55,78,62,60,52].map(h=>'<i style="height:'+h+'%"></i>').join('')+'</div>'+gap+field('75th percentile','24.8 s')+field('95th percentile','32.5 s')+rule+'<h2>Recent builds</h2>'+['Incremental · 18.2 s','Incremental · 21.0 s','Clean · 32.5 s'].map((x,i)=>action(x,'chart','build:'+i)).join('')+gap+B('Copy report','copy:build','copy')+'</div>'}
+function dock(){let actions='<div class="bar">'+(rec&&(compact||tool!==0)?X('stop','capture','Stop recording','record'):'')+X('pin','toggle:Pin',options.Pin?'Unpin window':'Keep on top',options.Pin?'sel':'')+X(compact?'expand':'minus','collapse',compact?'Expand panel':'Collapse panel')+X('more','more','Panel options')+'</div>';return '<div class="pair" style="'+(val('Position')==='Left'?'flex-direction:row-reverse':val('Position')==='Below'?'flex-direction:column':'')+'">'+(connected?phone():'')+'<div class="float"><div class="mac">'+lights+B('<div style="text-align:left"><strong>'+devices[dev][0]+'</strong><small>'+devices[dev][1]+' · '+(options.Pin?'Pinned':options['Follow device']?'Following':'Detached')+'</small></div>','switch','','flat')+actions+'</div>'+(!connected?empty():compact?'':'<nav class="tabrow">'+keys.slice(0,6).map((k,i)=>X(k,'tool:'+i,titles[i],tool===i?'sel':'')).join('')+'</nav>'+inspector())+'</div></div>'}
+function menubar(){return '<section class="menuStage"><div class="between osbar"><div class="row"><b>SimDeck</b><span class="optional">File　 Edit　 Window　 Help</span></div><div class="row">'+I('search')+logo+'<b>9:41 AM</b></div></div><div class="float popup"><div class="between pad"><h2>SimDeck</h2>'+X('settings','view:3','Settings')+'</div>'+(!connected?empty():device(dev)+gap+action('Switch device','phone','switch')+rule+B('Take screenshot','snap','capture','primary big wide')+gap+action(rec?'Stop recording':'Start recording','video','video')+action('Toggle appearance','moon','appearance')+action('Open deep link','right','tool:2')+action('Inspect network','network','monitor')+action('Set location','loc','location')+rule+'<div class="cap">Last capture</div>'+recent(1)+rule+action('Show device panel','dock','view:1')+action('Open workspace','screen','view:0'))+'</div></section>'}
+const prefs=['General','Captures','Developer tools','Shortcuts','CLI & agents','Connections'];
+const box=(h,b)=>'<h3>'+h+'</h3><div class="groupbox">'+b+'</div>';
+function settings(){let sections=[
+box('Appearance',pick('Theme')+toggle('Reduce motion')+toggle('Reduce transparency'))+box('Startup and visibility',toggle('Launch at login')+toggle('Menu bar icon')+toggle('Dock icon'))+'<p>Keep one entry point enabled so SimDeck is always reachable.</p>',
+box('Files',pick('Save to')+pick('Format')+toggle('Save originals')+toggle('Show thumbnail'))+box('Defaults',toggle('Device frame')+toggle('Clean status bar')+toggle('Copy to clipboard')),
+box('Tool paths',action('Xcode · Detected','check','xcode')+action('Android SDK · Detected','check','sdk'))+box('Permissions',action('Screen Recording','screen','screenperm')+action('Accessibility','access','axperm'))+'<p>SimDeck checks permissions when a tool needs them.</p>',
+box('Global shortcuts',['Take screenshot','Start or stop recording','Repeat last link','Show panel'].map((n,i)=>field(n,B(bindings[i],'bind:'+i))).join(''))+B('Restore defaults','defaults','reload'),
+box('Command line',field('simdeckctl',B(installed?'Installed':'Install','cli','','btn'))+pick('Editor'))+box('Agent guide',action('Preview instructions','terminal','guide')+action('Install guide','save','demo:Guide installed'))+B('Copy example command','copy:cli','copy'),
+box('Debug session',action('Pair debug app','network','pair')+toggle('Include system logs')+pick('Retention'))+action('Panel settings','dock','setting:6')+'<p>Sessions stay on this Mac unless you explicitly share them.</p>',panelSettings(),networkSettings()];
+return '<section class="window settings"><aside><div class="asidehead row">'+lights+'</div>'+[0,6,1,7,2,3,4,5].map(i=>B(prefs[i],'setting:'+i,['settings','capture','tools','apps','terminal','network','dock','network'][i],'nav '+(i===setting?'sel':''))).join('')+'</aside><div class="main"><div class="between toolbar"><h2>'+prefs[setting]+'</h2>'+B('Done','doneSettings','','btn')+'</div><div class="pad">'+sections[setting]+'</div></div></section>'}
+let bindings=['⌃⌥⌘ S','⌃⌥⌘ R','⌃⌥⌘ L','Assign…'],installed=false;
+function setup(){return '<div class="window setup" style="height:auto;display:block"><div class="between">'+lights+B('Skip to workspace','view:0','','flat blue tiny')+'</div><div class="center">'+logo+'<h1>'+['Welcome to SimDeck','Choose your device','Your first capture'][stage]+'</h1>'+gap+'<p>'+['Connect your development tools once. You can use either platform.','Choose a running device or try the disconnected state.','Start in the workspace or take a compact panel to your simulator.'][stage]+'</p></div>'+gap+[
+box('Tool detection',field('Xcode command line tools',I('check','good'))+field('Android Debug Bridge',I('check','good')))+B('Review tool paths','setting:2','tools','flat blue'),
+devices.map((_,i)=>device(i)).join('')+gap+B('Try without a running device','disconnect','phone','btn wide'),
+'<div class="groupbox">'+field('Device',devices[dev][0])+pick('Save to')+toggle('Copy to clipboard')+'</div>'+B('Try the docked panel','view:1','dock','btn wide')][stage]+B(stage===2?'Open workspace':'Continue','next','right','primary wide big')+gap+'<p class="center">Step '+(stage+1)+' of 3</p></div>'}
+let overlay='',opacity=50,editing=0,editColor=0,editFrame=true;
+const hints=['Switch devices or select a tool. Take a screenshot to try the editor.','Try the pin, collapse the panel, or change its position in More.','Try a capture without opening the main window.','Change a preference and see it carry over to the workspace.','Walk through setup or try the disconnected state.'];
+function render(){
+let scroll=document.querySelector('.inspector')?.scrollTop||0;
+choice.Speed=net().speed;document.body.classList.toggle('solid',options['Reduce transparency']);document.body.classList.toggle('dark',theme);document.body.classList.toggle('still',options['Reduce motion']);$('top').innerHTML=topNav();
+$('app').innerHTML=[workspace,dockPreview,menubar,settings,setup][view]();
+locatePair();$('foot').innerHTML='<div class="row"><span class="badge">Interactive concept</span><span>'+(view===0&&tool===4?'Choose a speed and replay a request. Use + to simulate new traffic.':hints[view])+'</span></div><div class="row"><small>Sample data · No device access</small>'+X('reload','reset','Reset demo')+'</div>';
+let a=document.querySelector('.artboard');if(a){if(tool===0&&!options['Device shadow'])a.querySelector('.phone').style.boxShadow='none';if(tool===1&&overlay){let img=new Image;img.src=overlay;img.id='over';img.style='position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:'+opacity/100;a.append(img)}}
+if(tool===0&&a&&val('Aspect ratio')!=='Fit device'){
+const square=val('Aspect ratio')==='1:1', ratio=square?1:16/9;
+const width=Math.min(a.clientWidth,a.clientHeight*ratio);a.style.width=width+'px';a.style.height=(width/ratio)+'px';
+a.querySelector('.phone').style.width=Math.min(245,(width/ratio-24)*.488)+'px'}
+let panel=document.querySelector('.inspector');if(panel)panel.scrollTop=scroll;
+document.querySelectorAll('.phoneBody').forEach(x=>{x.style.filter=options['High contrast']?'contrast(1.8)':'';x.style.fontWeight=options['Bold text']?'700':''});
+document.querySelectorAll('.display').forEach(x=>{if(options['Dark appearance']){x.style.background='#172d30';x.style.color='white';x.querySelectorAll('small,.eyebrow').forEach(el=>el.style.color='#bfded2')}});
+tick()
+}
+function tick(){if(rec)document.querySelectorAll('.timer').forEach(el=>el.textContent=new Date(Date.now()-rec.start).toISOString().slice(14,19))}
+setInterval(tick,500);
+let timeout;function toast(s){$('toast').textContent=s;clearTimeout(timeout);timeout=setTimeout(()=>$('toast').textContent='',2600)}
+const close=()=>$('dialog').close();
+function modal(title,body){$('dialog').innerHTML='<div class="between"><h2>'+title+'</h2>'+X('x','close','Close')+'</div>'+body;if(!$('dialog').open)$('dialog').showModal()}
+function editor(i){let f=files[i];modal('Edit capture','<p>'+devices[f.d][0]+' · '+f.format+'</p><div class="artboard" style="height:285px;width:100%;background:'+colors[editColor]+'"><div style="transform:scale(.53)">'+phone(f.d,!editFrame)+'</div></div>'+gap+field('Background',swatches(editColor,'ec:'))+field('Device frame',B('','ef','','toggle '+(editFrame?'on':''),'Toggle frame'))+(f.format==='MP4'||f.format==='GIF'?'<label>Trim end <input type="range" min="1" max="15" value="15"></label>':'')+rule+'<div class="between">'+B('Delete…','delete','','flat danger')+'<div class="row">'+B('Cancel','close')+B('Save copy','export','save','primary')+'</div></div>')}
+function palette(){modal('Find an action',gap+'<input id="query" type="search" placeholder="Search tools or actions…" aria-label="Find action">'+gap+'<div id="results"></div>');filter('');$('query').focus()}
+function filter(q){$('results').innerHTML=[...titles.map((t,i)=>[t,'tool:'+i,keys[i]]),['Take screenshot','snap','capture'],['Open panel','view:1','dock'],['Settings','view:3','settings'],['Switch device','switch','phone'],['Simulate location','location','loc']].filter(([t])=>t.toLowerCase().includes(q.toLowerCase())).map(([t,a,k])=>action(t,k,a)).join('')||'<p>No matching actions</p>'}
+const descriptions=[
+['One device, one place to work','The current app spreads controls across a wide grid. Here, the selected device stays visible beside one inspector. Network opens a full list and detail view for longer debugging sessions.','Try changing the bezel and background. The preview and the capture should agree.'],
+['Keep the device in view','The narrow panel keeps frequently used tools near the simulator. The pin, collapse control and target remain visible while the inspector scrolls.','Unpin to follow the device. Collapse to save space, then expand without losing the active tool.'],
+['Short paths from the menu bar','A small set of frequent actions replaces a second full tool browser. Recent work links directly to editing.','Switch devices, start a recording, then return to the workspace to stop it.'],
+['Settings with context','App-wide defaults live here. Per-device state and current actions stay near the device. Each permission explains which feature needs it.','Try disabling both entry points or assigning the same shortcut twice.'],
+['Start without a permission wall','Discover tools and devices first. Ask for access when a specific feature needs it. Keep setup skippable and provide a recoverable empty state.','Choose the disconnected state and reconnect with one action.']];
+function explain(){let d=view===0&&tool===4?['Network inspector','Select a request to review timing, headers and response. Speed changes apply to new requests and replays.','Try the Offline profile and replay a request. Switch devices to see a separate session.']:descriptions[view];modal(d[0],'<p>'+d[1]+'</p><div class="notice">'+d[2]+'</div><h3>Scope</h3><p>This is an interactive proposal. Live preview, capture editing, build history, network inspection and audits include planned features. All data is illustrative. No app, device or system settings are changed.</p>'+B('Back to preview','close','','primary wide'))}
+
+const details={permissions:['Permissions','Choose a permission to simulate.',toggleRow],status:['Status bar','Switch between system values and the presentation preset.',()=>toggle('Clean status bar')],location:['Location','Choose a place to simulate on '+devices[0][0]+'.',()=>['Moraine Lake','San Francisco','Cairo'].map(x=>action(x,'loc','demo:Location set to '+x)).join('')],routes:['Saved routes','Preview route playback.',()=>action('Lakeside walk · 1.2 km','play','demo:Walking route started')],install:['Install application','Drop an app package here in the native app. This preview uses a sample package.',()=>B('Install Trails','demo:Installed Trails','apps','primary wide')],push:['Push notification','Sample payload for Trails',()=>'<input value="Your next hike is ready" aria-label="Message">'+gap+B('Send sample','demo:Notification sent','send','primary wide')],palette:['Sample color','Forest green · #175C50',()=>B('Copy hex','copy:hex','copy')],speed:['Animation speed','Preview slower motion.',()=>seg(['0.25×','0.5×','1×'],2,'rate:')],reading:['Reading order','Follow the announced sequence.',()=>['1. Back','2. Save trail','3. Moraine Lake','4. Start hike'].map(x=>field(x,'')).join('')],xcode:['Xcode','/usr/bin/xcrun · Detected'],sdk:['Android SDK','~/Library/Android/sdk/platform-tools/adb · Detected'],screenperm:['Screen Recording','Used for device window matching and video preview when needed.'],axperm:['Accessibility','Required for simulator menu actions such as Home and Lock.'],guide:['Agent instructions','Choose the device by its serial, read the current screen and confirm the target before taking an action.'],pair:['Pair debug app','Enter this sample code in the debug app. The code expires after five minutes.',()=>'<h1 class="center">402 197</h1>'],data:['App data','Reset the cache for Trails only. Saved user data stays on the device.',()=>B('Reset cache','demo:Cache reset','','btn')]}
+function toggleRow(){return toggle('Camera access')+toggle('Location access')}
+function save(d,kind,c){files.unshift({frame:options['Device frame'],name:'Moraine Lake',d,format:kind,time:'Just now',c});render();toast('Sample saved in Library');modal('Capture saved',recent(1)+gap+B('Open editor','edit:0','design','primary wide')+gap+B('Keep working','close','','btn wide'))}
+function updateSetting(k,v){choice[k]=v;if(k==='Speed')net().speed=v;if(k==='Position'){options['Follow device']=v!=='Free floating';centerPair();close()}if(k==='Theme')theme=v==='Dark'||(v==='System'&&matchMedia('(prefers-color-scheme: dark)').matches);render()}
+function go(cmd){
+const [op,arg]=cmd.split(':'),n=+arg;
+if(!['ec','ef','toggle','export','delete','bind','copy'].includes(op))close();
+if(extra(op,n))return
+if((op==='setting'||cmd==='view:3')&&view!==3)returnView=view
+if(op==='dev')focusDevice=n
+if(cmd==='toggle:Follow active device'&&!options['Follow active device'])dev=focusDevice
+if(op==='toggle'&&arg==='Follow device'){centerPair();choice.Position=options[arg]?'Free floating':'Automatic'}
+if(op==='view'&&n===1)centerPair()
+
+if(op==='view'){view=n;if(view===1&&tool>5)tool=0;if(view===4)stage=0}
+else if(op==='tool'){tool=n;if(view!==1||tool>5)view=0;compact=false;zoom=100;rotated=false}
+else if(op==='dev'){dev=n;connected=true}
+else if(op==='switch')return modal('Choose device',gap+devices.map((_,i)=>device(i)).join('')+rule+B('Try disconnected state','disconnect','','flat danger'))
+else if(op==='theme'){theme=!theme;choice.Theme=theme?'Dark':'Light'}
+else if(op==='notes')return explain()
+else if(op==='collapse')compact=!compact
+else if(op==='mode'){if(rec)return toast('Stop recording before changing format');mode=n}
+else if(op==='toggle'){
+if(['Menu bar icon','Dock icon'].includes(arg)&&options[arg]&&!options[arg==='Dock icon'?'Menu bar icon':'Dock icon'])return modal('Keep SimDeck reachable','<p>Enable the other entry point before turning this one off.</p>'+B('Got it','close','','primary wide'))
+options[arg]=!options[arg];if($('dialog').open){let el=[...$('dialog').querySelectorAll('button')].find(b=>b.dataset.do===cmd);if(el){el.classList.toggle('on',options[arg]);el.setAttribute('aria-checked',options[arg])}}
+}
+else if(op==='color')color=n
+else if(op==='zoom')zoom=Math.max(40,Math.min(180,zoom+n))
+else if(op==='fit'){zoom=100;rotated=false}
+else if(op==='rotate')rotated=!rotated
+else if(op==='hardware')deviceMode=n
+else if(op==='audit')audited=true
+else if(op==='finding')return modal(n?'Low contrast':'Small favorite button','<p>'+(n?'Increase contrast for the trail distance text.':'Increase the touch area around the heart to at least 44 × 44 pt on iOS or 48 × 48 dp on Android.')+'</p>'+B('Copy findings','copy:audit','copy'))
+else if(op==='copy'){let text={audit:'Increase favorite tap area and trail distance contrast.',build:'Trails · Debug · 18.2 s',hex:'#175C50',cli:'simdeckctl devices --json'}[arg];if(!navigator.clipboard)return modal('Copy text','<p>'+text+'</p>');return navigator.clipboard.writeText(text).then(()=>toast('Copied')).catch(()=>modal('Copy text','<p>'+text+'</p>'))}
+else if(op==='capture'||op==='video'||op==='snap'){
+if(!connected)return toast('Reconnect a device first');
+if(op==='snap'||(!mode&&op==='capture'&&!rec))return save(dev,val('Format'),color);
+if(rec){let r=rec;rec=null;return save(r.dev,r.kind,r.c)}
+rec={dev,start:Date.now(),kind:op==='video'||mode===1?'MP4':'GIF',c:color};toast('Sample recording started')}
+else if(op==='edit'){editing=n;editColor=files[n].c;editFrame=files[n].frame??true;return editor(n)}
+else if(op==='ec'){editColor=n;return editor(editing)}
+else if(op==='ef'){editFrame=!editFrame;return editor(editing)}
+else if(op==='export'){files.unshift({...files[editing],frame:editFrame,c:editColor,name:'Edited copy',time:'Just now'});close();toast('Copy saved in Library')}
+else if(op==='delete')return modal('Delete sample capture?','<p>This removes the selected item from this preview.</p>'+B('Cancel','edit:'+editing)+' '+B('Delete','remove','','btn danger'))
+else if(op==='remove'){files.splice(editing,1);toast('Sample removed')}
+else if(op==='search')return palette()
+else if(op==='more')return modal('Window controls',gap+pick('Position')+toggle('Pin')+action('Device panel settings','settings','setting:6')+rule+action('Open workspace','screen','view:0')+action('Show docked panel','dock','view:1')+action('Settings','settings','view:3')+action('Disconnect device','x','disconnect'))
+else if(op==='setting'){view=3;setting=n}
+else if(op==='next'){if(stage===2){tool=0;view=0;connected=true;compact=false}else stage++}
+else if(op==='connect'){connected=true;tool=0}
+else if(op==='disconnect'){connected=false;view=0;rec=null}
+else if(op==='reset')return location.reload()
+else if(op==='build')return modal('Build breakdown','<p>Trails · Debug</p>'+box('Phases',field('Compile Swift',['12.4 s','14.2 s','24.5 s'][n])+field('Link',['4.1 s','5.0 s','5.6 s'][n])+field('Other',['1.7 s','1.8 s','2.4 s'][n])))
+else if(op==='appearance'){options['Dark appearance']=!options['Dark appearance'];toast('Sample device appearance changed')}
+else if(op==='app')return modal('Target app','<p>'+devices[dev][0]+'</p>'+['Trails','Notes','Calendar'].map(a=>action(a,'apps','target:'+a)).join(''))
+else if(op==='target'){appNames[dev]='com.'+arg.toLowerCase()+'.'+(dev?'android':'ios')}
+else if(op==='uninstall')return modal('Uninstall '+appName()+'?','<p>Only the sample on '+devices[dev][0]+' is affected.</p>'+B('Cancel','close')+' '+B('Uninstall','demo:Sample app removed','','btn danger'))
+else if(op==='link'){if(!$('url').value.includes('://'))return toast('Enter a link with a scheme');toast('Opened sample link on '+devices[dev][0])}
+else if(op==='rate')toast('Sample animation speed set')
+else if(op==='demo')toast('Demo · '+arg.replace('Trails',appName()))
+else if(op==='resetdesign'){options.Grid=false;options.Rulers=false;overlay='';opacity=50}
+else if(op==='cli'){installed=true;toast('Demo · CLI installed')}
+else if(op==='defaults')bindings=['⌃⌥⌘ S','⌃⌥⌘ R','⌃⌥⌘ L','Assign…']
+else if(op==='bind'){modal('Assign shortcut','<p>Choose a sample binding. Already assigned shortcuts are marked.</p>'+['⌃⌥⌘ S','⌃⌥⌘ R','⌃⌥⌘ L','⌃⌥⌘ P','⌃⌥⌘ D'].map((x,j)=>B(x+(bindings.includes(x)?' · In use':''),'key:'+n+','+j,'','nav')).join(''));return}
+else if(op==='key'){let [a,b]=arg.split(','),x=['⌃⌥⌘ S','⌃⌥⌘ R','⌃⌥⌘ L','⌃⌥⌘ P','⌃⌥⌘ D'][b];if(bindings.includes(x))return modal('Shortcut in use','<p>Choose another key combination.</p>'+B('Choose again','bind:'+a));bindings[a]=x}
+else if(op==='close')return
+else if(details[op]){const [title,desc,body]=details[op];return modal(title,'<p>'+desc.replace('iPhone 13 mini',devices[dev][0]).replace('Trails',appName())+'</p>'+(body?body():B('Done','close','','btn wide')))}
+render();if(['view','tool','dev','setting','next'].includes(op)){document.querySelectorAll('.inspector,.main').forEach(x=>x.scrollTop=0)}
+}
+function appName(){let name=appNames[dev].split('.')[1];return name[0].toUpperCase()+name.slice(1)}
+document.addEventListener('click',e=>{let b=e.target.closest('[data-do]');if(b)go(b.dataset.do)})
+document.addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();palette()}if(e.key==='Enter'&&e.target.id==='query')$('results').querySelector('button')?.click()})
+document.addEventListener('input',e=>{if(e.target.id==='query')filter(e.target.value);if(e.target.id==='opacity'){opacity=e.target.value;if($('over'))$('over').style.opacity=opacity/100}})
+document.addEventListener('change',e=>{let s=e.target;if(s.dataset.select)updateSetting(s.dataset.select,s.value);if(s.id==='designfile'&&s.files[0]){if(overlay)URL.revokeObjectURL(overlay);overlay=URL.createObjectURL(s.files[0]);view=0;render()}})
+
+Object.assign(options,{'Follow device':true,Pin:false,'Reduce transparency':false,'Follow active device':true,'Hide response bodies':false})
+Object.assign(opts,{'Slow request':['500 ms','250 ms','1000 ms'],'Show requests':['All hosts','API only','Images only']})
+prefs.push('Device panel','Network')
+let spacing=18, rear=false, focusDevice=0, drag=null, phonePos=[0,0], panelPos=[0,0],returnView=0
+const explainToggle=(k,help)=>toggle(k).replace('</span>','<small>'+help+'</small></span>')
+function panelSettings(){
+return box('Window behavior',explainToggle('Follow device','Move the panel when the device moves.')+explainToggle('Pin','Keep the panel in front when the device goes behind other windows.')+explainToggle('Follow active device','Switch tools to the simulator or emulator in focus.'))+
+box('Placement',pick('Position')+field('Gap','<div class="row"><input aria-label="Gap" id="spacing" type="range" min="6" max="56" value="'+spacing+'"><output id="points">'+spacing+' pt</output></div>')+action('Try with device','phone','view:1'))+B('Restore panel defaults','restorePanel','reload')
+}
+function networkSettings(){return box('Traffic from '+devices[dev][0],pick('Speed')+field('Capture requests',B(net().paused?'Paused':'Recording','pauseNet',net().paused?'play':'stop')))+box('Inspector defaults',pick('Slow request')+pick('Show requests')+explainToggle('Hide response bodies','Omit response content from the inspector and copied reports.'))+'<p>Authorization headers stay hidden. All requests in this preview are simulated.</p>'+B('Open Network','monitor','network')}
+function dockPreview(){
+return '<div style="width:100%"><div class="tray">'+B('Follow device','toggle:Follow device','dock',options['Follow device']?'sel':'')+B(rear?'Bring forward':'Send back','stack','screen','')+B('Focus '+(focusDevice?'iPhone':'Pixel'),'focusDevice','phone','')+X('reload','centerPair','Center windows')+X('settings','setting:6','Device panel settings')+'</div>'+dock()+'</div>'
+}
+function centerPair(){phonePos=[0,0];panelPos=[0,0]}
+function locatePair(){
+let pair=document.querySelector('.pair')
+if(!pair)return
+pair.style.gap=spacing+'px';pair.querySelector('.mac').style.cursor=options['Follow device']?'default':'move'
+pair.classList.toggle('behind',rear);pair.classList.toggle('pinned',options.Pin)
+for(let [el,pos] of [[pair.querySelector(':scope > .phone'),phonePos],[pair.querySelector('.float'),panelPos]])if(el)el.style.translate=pos[0]+'px '+pos[1]+'px'
+}
+document.addEventListener('pointerdown',e=>{
+let el=e.target.closest('.pair>.phone,.pair .mac')
+if(!el||e.target.closest('button')||e.button!==0)return
+let phone=el.matches('.phone')
+if(!phone&&options['Follow device'])return
+let rects=[(phone?el:el.parentElement).getBoundingClientRect()]
+if(phone&&options['Follow device'])rects.push(document.querySelector('.float').getBoundingClientRect())
+const area=$('app').getBoundingClientRect()
+drag={x:e.clientX,y:e.clientY,phone,initial:phonePos,other:panelPos,limits:['left','top','right','bottom'].map((s,i)=>(i<2?Math.max:Math.min)(...rects.map(r=>area[s]-r[s]+(i<2?6:-6))))}
+el.setPointerCapture(e.pointerId)
+})
+document.addEventListener('pointermove',e=>{
+if(!drag)return
+const {x,y,phone,initial,other,limits:l}=drag
+let delta=[e.clientX-x,e.clientY-y].map((d,i)=>Math.max(l[i],Math.min(l[i+2],d)))
+const shift=a=>a.map((v,i)=>v+delta[i])
+if(phone)phonePos=shift(initial)
+if(!phone||options['Follow device'])panelPos=shift(other)
+locatePair()
+})
+for(let ev of ['pointerup','pointercancel','resize'])window.addEventListener(ev,()=>{drag=null;if(ev==='resize'){centerPair();locatePair()}})
+hints[1]='Drag the device. Turn off Follow device to move the panel separately by its title bar.'
+descriptions[1][2]='Follow device controls movement. Pin keeps the panel above other windows. Try Send back to simulate a focus change.'
+const sample=[
+[503,'GET','/v1/weather',1280,1.3,{error:'Service unavailable',retryAfter:30}],
+[200,'GET','/v1/trails/42',92,4.8,{id:42,name:'Moraine Lake',distanceKm:5.6}],
+[201,'POST','/v1/favorites',182,0.6,{trailId:42,saved:true}],
+[200,'GET','/photos/lake.webp',726,284,null],
+[200,'GET','/v1/trails/nearby',315,16,{count:12,region:'Banff'}],
+[401,'GET','/v1/profile',86,0.4,{error:'Session expired'}],
+[204,'DELETE','/v1/favorites/7',115,0,null],
+[200,'GET','/v1/regions',167,8,{regions:['Alberta','Ontario']}]]
+const host=r=>r[2].includes('photos')?'images.trails.test':'api.trails.test'
+const sessions=[0,1].map(d=>({rows:sample.map((r,id)=>({id,r:r.map((v,i)=>i===3?v+17*d:v)})),paused:false,serial:sample.length,selected:0,q:'',filter:0,tab:0,speed:'Full speed'}))
+const net=()=>sessions[dev],failed=r=>!r[0]||r[0]>=400,slow=r=>r[3]>=parseInt(val('Slow request'))
+const visibleRows=()=>net().rows.filter(({r})=>(val('Show requests')==='All hosts'||host(r).startsWith(val('Show requests').split(' ')[0].toLowerCase()))&&[true,failed(r),slow(r)][net().filter]&&[host(r),...r.slice(0,3)].join(' ').toLowerCase().includes(net().q.toLowerCase()))
+const duration=t=>t>=1000?(t/1000).toFixed(2)+' s':t+' ms'
+const escapeText=s=>s.replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;')
+function requestRows(rows,brief=false){
+return rows.map(({id,r})=>B('<b class="code '+(failed(r)?'danger':'good')+'">'+(r[0]||'ERR')+'</b><span><b>'+r[1]+'</b> '+r[2]+'<small>'+host(r)+'</small></span><span>'+duration(r[3])+'<small>'+r[4]+' KB</small></span>','inspect:'+id,'','req '+(!brief&&id===(rows.find(x=>x.id===net().selected)||rows[0]).id?'sel':''))).join('')||'<p>No matching requests.</p>'+B(net().rows.length?'Reset filters':'Load samples',net().rows.length?'resetFilters':'loadNet')
+}
+function briefNet(){return pick('Speed')+rule+'<div class="between"><h3>Sample traffic</h3>'+B(net().paused?'Resume':'Pause','pauseNet',net().paused?'play':'stop')+'</div>'+requestRows(visibleRows().slice(0,3),true)+gap+B('Open Network','monitor','network','primary wide big')}
+function payload(r){
+return options['Hide response bodies']?'Hidden in Network settings':!r[0]?'No connection':r[5]?JSON.stringify(r[5],null,2):r[4]?'Binary image · '+r[4]+' KB':'No response body'
+}
+function requestDetail(entry){
+if(!entry)return '<p>Select a request to see timing, headers and response.</p>'
+let {r,id}=entry,t=r[3],start=0
+let timing=['DNS','Connect','Wait','Download'].map((name,i)=>{
+let percent=(r[4]>100?[3,7,20,70]:[6,12,76,6])[i],before=start;start+=percent
+return '<div class="timing"><span>'+name+'</span><div><i style="background:'+['#53b6ec','#7761e9','#137aff','#27bc91'][i]+';margin-left:'+before+'%;width:'+percent+'%"></i></div>'+ (Math.round(start*t/100)-Math.round(before*t/100))+' ms</div>'}).join('')
+let tabs=[field('Status','<b class="'+(failed(r)?'danger':'good')+'">'+(r[0]||'Offline')+'</b>')+field('Duration',duration(t))+field('Transferred',r[4]+' KB')+gap+(t?'<h3>Timing</h3>'+timing:'')+(failed(r)?'<p>'+(r[0]===503?'Service unavailable. Retry after 30 seconds.':r[0]?'Session expired. Check authentication.':'Choose a connected speed profile and retry.')+'</p>':''),
+'<h3>Request headers</h3><pre>Host: '+host(r)+'\nAuthorization: [hidden]\nUser-Agent: Trails / '+devices[dev][1]+'</pre><h3>Response headers</h3><pre>'+(!r[0]||r[0]===204?'None':'Content-Type: '+(r[5]?'application/json':'image/webp')+(r[0]===503?'\nRetry-After: 30':''))+'</pre>',
+'<h3>Response body</h3><pre>'+payload(r)+'</pre>']
+return '<h2>'+r[1]+' '+r[2]+'</h2><small class="endpoint">https://'+host(r)+r[2]+'</small>'+seg(['Overview','Headers','Response'],net().tab,'netTab:')+'<div class="row">'+B('Replay','replay:'+id,'reload')+B('Copy report','report:'+id,'copy')+'</div>'+gap+tabs[net().tab]
+}
+function netResults(){
+let rows=visibleRows()
+return '<div class="between"><small>'+rows.length+' requests</small>'+X('x','clearNet','Clear sample traffic')+'</div>'+requestRows(rows)
+}
+function selectedRow(){let rows=visibleRows();return rows.find(x=>x.id===net().selected)||rows[0]}
+function monitor(){
+let s=net(),rows=s.rows
+return '<section class="monitor"><div class="netbar"><div class="grow"><b>'+devices[dev][0]+'</b> · Sample traffic</div>'+pick('Speed')+B(s.paused?'Resume':'Pause','pauseNet',s.paused?'play':'stop')+X('plus','addNet','Simulate request')+X('settings','setting:7','Network settings')+'</div><div class="metrics">'+[[rows.length,'Total'],[rows.filter(x=>failed(x.r)).length,'Failed'],[rows.filter(x=>slow(x.r)).length,'Slow'],[rows.reduce((a,x)=>a+x.r[4],0).toFixed(1),'KB']].map(([v,k])=>'<span><b class="'+(k==='Failed'&&v?'danger':'')+'">'+v+'</b>'+k+'</span>').join('')+'</div><div class="split"><div class="stream"><div class="netsearch"><input type="search" id="netQuery" aria-label="Search requests" placeholder="Filter requests…" value="'+escapeText(s.q)+'">'+seg(['All','Failed','Slow'],s.filter,'netFilter:')+'</div><div id="netRows">'+netResults()+'</div></div><div class="detail" id="netDetail">'+requestDetail(selectedRow())+'</div></div></section>'
+}
+document.addEventListener('input',e=>{
+if(e.target.id==='spacing'){spacing=+e.target.value;$('points').textContent=spacing+' pt';centerPair()}
+if(e.target.id==='netQuery'){net().q=e.target.value;$('netRows').innerHTML=netResults();$('netDetail').innerHTML=requestDetail(selectedRow())}
+})
+function extra(op,n){
+let s=net(),entry=s.rows.find(x=>x.id===n)
+switch(op){
+case 'stack':rear=!rear;break
+case 'focusDevice':focusDevice=1-focusDevice;if(options['Follow active device'])dev=focusDevice;else toast('Target locked to '+devices[dev][0]);break
+case 'centerPair':centerPair();break
+case 'restorePanel':Object.assign(options,{'Follow device':true,'Follow active device':true,Pin:false});spacing=18;choice.Position='Automatic';centerPair();break
+case 'doneSettings':view=returnView;break
+case 'monitor':view=0;tool=4;compact=false;break
+case 'inspect':view=0;tool=4;s.selected=n;break
+case 'netTab':s.tab=n;break
+case 'netFilter':s.filter=n;break
+case 'pauseNet':s.paused=!s.paused;break
+case 'clearNet':s.rows=[];break
+case 'loadNet':if(s.paused)s.paused=false;s.rows=sample.map((r,id)=>({id,r}));s.selected=0
+case 'resetFilters':s.filter=0;s.q='';delete choice['Show requests'];break
+case 'report':{
+let r=entry.r,report=[r[1]+' https://'+host(r)+r[2],r[0]||'Offline',duration(r[3]),payload(r)].join('\n')
+navigator.clipboard?.writeText(report).then(()=>toast('Copied report')).catch(()=>modal('Report','<pre>'+report+'</pre>'))??modal('Report','<pre>'+report+'</pre>');return true}
+case 'addNet':case 'replay':{
+if(s.paused){toast('Resume capture to log requests');return true}
+let r=[...(entry?.r||sample[s.serial%sample.length])]
+if(!r[0])r=[...sample.find(x=>x[2]===r[2])]
+if(s.speed==='Offline')r=[0,r[1],r[2],0,0,null]
+else r[3]=Math.round(sample.find(x=>x[2]===r[2])[3]*({'3G':3,Edge:8}[s.speed]||1))
+s.selected=s.serial++;s.rows.unshift({id:s.selected,r});s.q='';s.filter=0
+toast(visibleRows().length&&visibleRows()[0].id===s.selected?'Simulated '+r[1]+' '+r[2]:'Request hidden by host filter');break}
+default:return false
+}
+let scroll=document.querySelector('.stream')?.scrollTop
+render()
+if(['inspect','netTab'].includes(op)&&scroll)document.querySelector('.stream').scrollTop=scroll
+if(op==='inspect'&&innerWidth<=945)$('netDetail').scrollIntoView({block:'nearest'})
+return true
+}
+
+
+render()
+</script></body></html>
