@@ -12,16 +12,23 @@ Requires [U01](workspace.md#u01). Report row 16.
 | --- | --- |
 | Imported sessions then URLSession | Imported sessions then OkHttp |
 
-- [ ] Reproduce the acceptance case in `Tests/SimDeckAppTests/NetworkInspectorTests.swift`. Confirm the missing behavior or record existing coverage.
-- [ ] Start with the linked import plan. Add latest requests, speed, clear and connection status. Build searchable Network, Logs and All views with sizes and timestamps. Show summary, request, response, headers, metrics and sanitized cURL from explicitly safe fields only. Start in `Sources/SimDeck/Sections/NetworkMonitorSection.swift`.
+- [x] Reproduce the acceptance case in `Tests/SimDeckAppTests/NetworkInspectorTests.swift`. Confirm the missing behavior or record existing coverage.
+- [x] Start with the linked import plan. Add latest requests, speed, clear and connection status. Build searchable Network, Logs and All views with sizes and timestamps. Show summary, request, response, headers, metrics and sanitized cURL from explicitly safe fields only. Start in `Sources/SimDeck/Sections/NetworkMonitorSection.swift`.
 - [ ] Run `swift test --filter NetworkInspectorTests` and verify the following on supported targets. Five events show three panel rows. Filter one 503 and switch apps. No previous rows remain. Unavailable details are labeled.
 
 **Proposed defaults and state** — Newest first, Network selected, sensitive details disabled.
 
 **Implementation contract** — Join log and network events by session and timestamp. Pending has no status. Bound memory to 1000 rows per session.
 
-- [ ] Add a second regression case. Deliver completion twice, then late after Clear. One update before Clear and zero rows afterward.
-- [ ] Record [verification evidence](VERIFY.md) for this item. Applicable [technical gates](CONTRACTS.md#feasibility-gates) include baseline.
+- [x] Add a second regression case. Deliver completion twice, then late after Clear. One update before Clear and zero rows afterward.
+- [x] Record [verification evidence](VERIFY.md) for this item. Applicable [technical gates](CONTRACTS.md#feasibility-gates) include baseline.
+
+Fixture verification on `87130eb` plus working changes, macOS 27.2.1 / Swift 6.4:
+`swift test --filter 'NetworkSessionTests|NetworkInspectorTests'` covers the import contract,
+target isolation, pasteboard output and duplicate/late completions. `RenderScreenshotsTests`
+with `SIMDECK_RENDER_DIR` set renders five requests, three compact rows and missing
+details in the workspace. Interactive target switching during file selection and
+reference comparisons remain unverified. See [the ledger](evidence.csv).
 
 ## N02
 
@@ -33,6 +40,25 @@ Requires [N01](network.md#n01). Report row 17.
 | --- | --- |
 | Opt-in URLSession debug adapter | Opt-in OkHttp debug adapter |
 
+**iOS Connect v1:** The optional [Debug package](../../../../SimDeckConnect/Package.swift)
+uses a five-minute, one-use scheme value, a loopback listener and explicit
+app/device/PID checks. Test on `87130eb` plus working changes, Xcode 27, iOS
+26.3 Simulator: a disposable app using shared URLSession received GET 503 and
+POST 201. SimDeck verified both statuses, sanitized JSON, headers, route search
+and clipboard exclusion. After Clear, the old code produced no rows; a fresh
+pair received two responses. Quitting the app disconnected the receiver.
+Release Simulator and physical-device Debug objects contained no adapter code.
+No Android paired adapter or automatic discovery yet.
+
+**Fallback diagnostics:** Summaries on iOS and Start Live on Android bind to
+the selected running debug process. The iOS Simulator supplies CFNetwork timing,
+status and size, not method or host. Android requires OkHttp response logs or a
+non-suspending Android Studio logpoint. See [setup](../../../../README.md#network-monitor).
+An iOS 26.3 Simulator check received a live response during manual refresh and
+confirmed stream cleanup on Stop. Android 17 opened the stream and detected the
+app stopping; actual response delivery remains unverified. `DebugConnectionTests`
+covers redaction, exact PID selection, Android debug gating and restart detection.
+
 - [ ] Reproduce the acceptance case in `Tests/SimDeckCoreTests/DebugConnectionTests.swift`. Confirm the missing behavior or record existing coverage.
 - [ ] Prototype local discovery, explicit pairing, per-app session binding, disconnect and uninstall. Feed only sanitized debug events into the monitor. Keep release apps and global debugger settings untouched. Start in `Sources/SimDeckCore/Features/DebugConnection.swift`.
 - [ ] Run `swift test --filter DebugConnectionTests` and verify the following on supported targets. Sample apps emit success and failure. Unpaired and release builds emit nothing. Disconnect clears live status.
@@ -41,8 +67,8 @@ Requires [N01](network.md#n01). Report row 17.
 
 **Implementation contract** — Pair the sample debug app with an expiring code. Reject wrong app IDs and unsupported event versions. Expose adapter version.
 
-- [ ] Add a second regression case. Restart receiver with old pairing revoked. Old producer cannot post. New pairing sends one sample.
-- [ ] Record [verification evidence](VERIFY.md) for this item. Applicable [technical gates](CONTRACTS.md#feasibility-gates) include F3.
+- [x] Add a second regression case. Restart receiver with old pairing revoked. Old producer cannot post. New pairing sends one sample.
+- [x] Record [verification evidence](VERIFY.md) for this item. Applicable [technical gates](CONTRACTS.md#feasibility-gates) include F3.
 
 ## N03
 

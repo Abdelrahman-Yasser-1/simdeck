@@ -84,7 +84,103 @@ search by package name. The reader’s source and rebuild script are in `scripts
 
 ## Network inspector
 
-Choose **Network › Import HAR** to review a local HTTP archive up to 32 MB.
+### Network Monitor
+
+Choose **Network › Network Monitor** and select your target app. Use **Connect**
+for detailed iOS Simulator inspection, or use process diagnostics for a running
+app. Neither requires a system proxy, custom certificate or global debugger setup.
+
+#### SimDeck Connect (iOS Simulator Debug)
+
+1. In your app's Xcode project choose **File › Add Package Dependencies › Add
+   Local**. Select [SimDeckConnect](./SimDeckConnect), then add its library to
+   your app target. In **Build Settings › Other Linker Flags** add `-ObjC` to
+   Debug, keeping inherited flags. No app source changes are required.
+2. In SimDeck choose the simulator and bundle ID, click **Connect**, then
+   **Copy value**. Keep the inspector open. This one-use value expires after
+   five minutes. Do not share it or commit it in a shared scheme.
+3. In **Product › Scheme › Edit Scheme › Run › Arguments**, add the environment
+   variable `SIMDECK_CONNECT` and paste the value. Run the app in **Debug** with
+   Xcode's debug dylib enabled. Wait for **Connected** before making requests.
+4. Use **Stop** to disconnect, or **Clear** to also discard results. Remove the
+   variable after testing. A new launch needs a new value. To uninstall, remove
+   the package dependency and any linker flag added solely for this setup.
+
+Connect v1 pairs over loopback and checks the simulator, app and running PID.
+The adapter registers a Foundation `URLProtocol` in the paired debug app. It
+forwards supported HTTP(S) data tasks through a default session. This can change
+cache, connection reuse and timing behavior. Use test accounts. Coverage is for
+`URLSession.shared`, not arbitrary custom sessions, background transfers,
+streamed uploads, web views or third-party networking stacks. The adapter is
+compiled out for Release and physical devices.
+
+Rows show the method, host, status, duration and size. The inspector also shows
+allowlisted route components and content headers. JSON object previews up to
+32 KiB retain only numeric or boolean fields such as `count`, `page` and
+`success`; `redacted` indicates omitted fields. Unknown route segments become
+`:redacted`. Query strings, cookies, authorization values and raw bodies are
+not sent to SimDeck. Details stay in memory and are excluded from **Copy Prompt**.
+
+#### Running-app diagnostics
+
+These options require no package. **Waiting for HTTP** means no supported
+response has arrived, not that the app is offline.
+
+- **iOS Simulator › Summaries:** Use an Xcode Debug build with a debug dylib and unified
+  logging enabled. CFNetwork task summaries provide status, transaction duration
+  and response bytes when available. They do not provide a method, host or path.
+- **Android Emulator › Start Live:** Use a debuggable build that already emits OkHttp BASIC
+  responses under the `OkHttp` tag. For a quiet app, attach Android Studio to
+  the debug process. Add a non-suspending breakpoint at a line where a Kotlin
+  OkHttp `response` is in scope. In **Evaluate and log**, use the expression
+  shown in **Setup** (the question mark). It writes only the method, origin,
+  status and timing to the `SimDeckHTTP` tag. Adapt the variable name as needed
+  and remove the breakpoint when finished. Don't enable header or body logging.
+
+Both paths work with an already-running eligible process. Libraries that don't
+emit supported diagnostics won't show requests. Only completed responses are
+shown; timestamps indicate when SimDeck received them. The first live event
+replaces the previous results. **Stop** or leaving the workspace inspector ends
+monitoring and retains results. **Clear** stops and removes them. Start again
+after an app restart. The monitor never changes global debugger settings.
+
+#### Importing a saved session
+
+Use **Import JSON** in the empty state or the **…** menu while stopped.
+The file must match the selected platform, device ID and app ID. For example,
+with `com.example.shop` selected on `emulator-5554`:
+
+```json
+{
+  "version": 1,
+  "platform": "android",
+  "deviceID": "emulator-5554",
+  "appID": "com.example.shop",
+  "events": [
+    {"method": "GET", "url": "https://shop.example.test/items", "status": 503, "durationMs": 180, "bytes": 320, "timestamp": "2026-12-31T15:21:28Z"},
+    {"kind": "log", "level": "warning", "timestamp": "2026-12-31T15:21:29Z"}
+  ]
+}
+```
+
+Use `ios` and a simulator UDID for iOS. List events oldest first; when all
+events have ISO 8601 timestamps, the monitor orders them by time. Sizes in
+`bytes` and timestamps are optional. For a pending request omit both `status`
+and `durationMs`. An optional UUID `id` links a pending request to its first
+completion. Logs retain only metadata and a `debug`, `info`, `warning` or
+`error` level, not message text.
+
+Files are limited to 5 MiB. Each successful import replaces only that target's
+in-memory session, keeping the newest 1,000 events. The panel shows the latest
+three requests. **Open Monitor** searches Network, Logs or All. **Copy Prompt**
+copies only visible summaries, such as `GET shop.example.test 503 180ms`.
+Hosts remain visible; paths, credentials, queries, headers and bodies are not
+retained. The host-only cURL example is not a replay. **Clear** affects only
+the selected session.
+
+### HAR & Samples
+
+Choose **Network › HAR & Samples › Import HAR** to review a local HTTP archive up to 32 MB.
 Import replaces the selected device’s in-memory session. The inspector reads up to
 the last 500 entries. It shows HTTP and HTTPS requests and previews up to 16,384
 characters of each text response. It omits URL credentials, queries, fragments and
@@ -93,7 +189,7 @@ data. Review reports before sharing and use **Settings › Network › Hide resp
 bodies** to omit bodies from the inspector and copied reports.
 
 **Show sample traffic** creates simulated requests. Pause, replay and sample speed
-operate on those examples. SimDeck does not intercept live traffic or resend imported
+operate on those examples. HAR mode does not intercept live traffic or resend imported
 requests. **Device speed** controls Android emulator connectivity and explains the
 Mac-wide options for iOS.
 
