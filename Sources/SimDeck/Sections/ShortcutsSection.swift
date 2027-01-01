@@ -20,7 +20,7 @@ struct ShortcutsSection: View {
                 row(for: action)
             }
             if lastLink.isEmpty {
-                UnavailableNote("Resend last link needs a link opened once in the Deep links card (App group).")
+                UnavailableNote("Resend last link needs a link opened once in Deep links (App actions).")
             } else {
                 Text("Last link: \(lastLink)")
                     .font(.caption)

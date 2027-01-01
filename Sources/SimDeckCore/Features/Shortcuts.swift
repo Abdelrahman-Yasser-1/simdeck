@@ -305,9 +305,9 @@ public enum ShortcutsCarbon {
     /// The signature SimDeck puts on its hot keys.
     public static let signature = "SDck"
 
-    /// `kEventHotKeyExclusive` (1 << 1): registration fails with `eventHotKeyExistsErr`
+    /// `kEventHotKeyExclusive` (1 << 0): registration fails with `eventHotKeyExistsErr`
     /// when another process already owns the combination, instead of both getting it.
-    public static let exclusiveOption: UInt32 = 1 << 1
+    public static let exclusiveOption: UInt32 = 1 << 0
 
     /// A four-character code such as "SDck" as an `OSType`. Nil unless exactly four ASCII characters.
     public static func fourCharCode(_ text: String) -> UInt32? {
