@@ -70,6 +70,18 @@ Choose **Dock panel** to open a separate panel for the selected device. Use
 The menu bar opens quick actions. Choose **All tools** for the full set. Under
 **Settings › General**, keep at least one of the menu bar or Dock icons visible.
 
+## Target app
+
+Open **App actions › Target app** to search the selected device by app name, iOS bundle
+ID or Android package name. Both system and user-installed apps appear. Use the refresh
+button after installing an app. **Add manually** saves an identifier and optional name
+for later, even before installation. Selecting a target updates all panels for that
+platform. Removing a saved target leaves the device untouched.
+
+On Android, SimDeck temporarily copies a small label reader to the emulator, runs it
+through adb and removes it. No app is installed. If the emulator blocks label lookup,
+search by package name. The reader’s source and rebuild script are in `scripts/android`.
+
 ## Network inspector
 
 Choose **Network › Import HAR** to review a local HTTP archive up to 32 MB.
