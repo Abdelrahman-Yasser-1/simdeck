@@ -211,8 +211,12 @@ struct FeatureSections: View {
 /// Every card of the picked group. Each section lives in its own file under `Sections/`.
 /// One column in the 380 pt panel; two or three side by side in a wide window.
 struct FeatureCards: View {
-    var spacing: CGFloat = 10
+    var spacing: CGFloat
     private var pick = FeatureGroupPick()
+
+    init(spacing: CGFloat = 10) {
+        self.spacing = spacing
+    }
 
     var body: some View {
         let sections = pick.value.sections

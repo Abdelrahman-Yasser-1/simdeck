@@ -1,0 +1,44 @@
+{
+  "configurations": [
+    {
+      "type": "swift",
+      "request": "launch",
+      "args": [],
+      "cwd": "${workspaceFolder:simdeck}",
+      "name": "Debug SimDeck",
+      "target": "SimDeck",
+      "configuration": "debug",
+      "preLaunchTask": "swift: Build Debug SimDeck"
+    },
+    {
+      "type": "swift",
+      "request": "launch",
+      "args": [],
+      "cwd": "${workspaceFolder:simdeck}",
+      "name": "Release SimDeck",
+      "target": "SimDeck",
+      "configuration": "release",
+      "preLaunchTask": "swift: Build Release SimDeck"
+    },
+    {
+      "type": "swift",
+      "request": "launch",
+      "args": [],
+      "cwd": "${workspaceFolder:simdeck}",
+      "name": "Debug simdeckctl",
+      "target": "simdeckctl",
+      "configuration": "debug",
+      "preLaunchTask": "swift: Build Debug simdeckctl"
+    },
+    {
+      "type": "swift",
+      "request": "launch",
+      "args": [],
+      "cwd": "${workspaceFolder:simdeck}",
+      "name": "Release simdeckctl",
+      "target": "simdeckctl",
+      "configuration": "release",
+      "preLaunchTask": "swift: Build Release simdeckctl"
+    }
+  ]
+}
