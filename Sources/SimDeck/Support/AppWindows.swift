@@ -19,6 +19,15 @@ enum SimDeckWindows {
         NSApplication.shared.activate()
     }
 
+    static func showNetwork(monitor: Bool, hub: DeviceHub, using openWindow: OpenWindowAction) {
+        guard let device = hub.selectedDevice else { return }
+        hub.traffic.session(device.id).showMonitor = monitor
+        hub.workspace.historyPage = nil
+        hub.parent?.selectedDeviceID = device.id
+        AppSettings.defaults.set(FeatureGroup.networking.rawValue, forKey: "selectedFeatureGroup")
+        showMain(using: openWindow)
+    }
+
     /// Opens the device's own window, or brings it forward if it is already open.
     static func showDevice(_ deviceID: String, using openWindow: OpenWindowAction) {
         openWindow(id: SimDeckWindowID.device, value: deviceID)

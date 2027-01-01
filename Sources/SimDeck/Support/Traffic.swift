@@ -91,6 +91,15 @@ struct TrafficEntry: Identifiable, Sendable {
 
 @MainActor final class TrafficStore {
     private var sessions: [String: TrafficSession] = [:]
+    private var monitors: [NetworkSession.Target: NetworkMonitor] = [:]
+
+    func monitor(_ target: NetworkSession.Target) -> NetworkMonitor {
+        if let existing = monitors[target] { return existing }
+        let monitor = NetworkMonitor(target: target)
+        monitors[target] = monitor
+        return monitor
+    }
+
     func session(_ id: String) -> TrafficSession {
         if let existing = sessions[id] { return existing }
         let session = TrafficSession()
@@ -100,6 +109,7 @@ struct TrafficEntry: Identifiable, Sendable {
 }
 
 @MainActor @Observable final class TrafficSession {
+    var showMonitor = true
     private(set) var rows: [TrafficEntry] = []
     var paused = false
     var sampleSpeed = NetworkProfile.full

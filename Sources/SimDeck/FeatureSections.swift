@@ -76,7 +76,7 @@ enum FeatureGroup: RawRepresentable, CaseIterable, Identifiable, Hashable {
             return [.install, .deepLinks, .push, .permissions,
                     .appData, .appInfo, .locale, .shortcuts]
         case .accessibility: return [.accessibility]
-        case .networking: return [.network]
+        case .networking: return [.networkMonitor, .network]
         case .device:
             return [.location, .route, .appearance, .statusBar, .battery,
                     .incomingSMS, .phoneCall, .snapshots,
@@ -113,6 +113,7 @@ enum FeatureSectionID: String, CaseIterable, Identifiable, Hashable {
     case locale
     case shortcuts
     case accessibility
+    case networkMonitor
     case network
     case location
     case route
@@ -150,6 +151,7 @@ enum FeatureSectionID: String, CaseIterable, Identifiable, Hashable {
         case .locale: LocaleSection()
         case .shortcuts: ShortcutsSection()
         case .accessibility: AccessibilitySection()
+        case .networkMonitor: NetworkMonitorSection()
         case .network: NetworkSection()
         case .location: LocationSection()
         case .route: LocationRoutesSection()

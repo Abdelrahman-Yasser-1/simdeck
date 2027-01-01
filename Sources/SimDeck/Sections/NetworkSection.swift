@@ -13,17 +13,26 @@ struct NetworkSection: View {
 
     var body: some View {
         if let device = hub.selectedDevice {
-            let session = hub.traffic.session(device.id)
+            @Bindable var session = hub.traffic.session(device.id)
             if workspace {
                 HStack {
                     Label(device.name, systemImage: DevicePicker.symbol(for: device))
+                        .lineLimit(1)
                     Spacer()
                     Button("Device speed", systemImage: "speedometer") { showSpeed.toggle() }
                         .popover(isPresented: $showSpeed) { speed.frame(width: 330).padding() }
                 }
-                TrafficInspector(session: session)
+                Picker("Source", selection: $session.showMonitor) {
+                    Text("Network Monitor").tag(true)
+                    Text("HAR & Samples").tag(false)
+                }.labelsHidden().pickerStyle(.segmented)
+                if session.showMonitor {
+                    NetworkMonitorSection(workspace: true)
+                } else {
+                    TrafficInspector(session: session)
+                }
             } else {
-                SectionCard(title: "Network", systemImage: "waveform.path.ecg") {
+                SectionCard(title: "HAR & Samples", systemImage: "waveform.path.ecg") {
                     TrafficInspector(session: session, compact: true)
                 }
                 speed

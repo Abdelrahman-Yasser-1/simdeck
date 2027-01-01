@@ -98,10 +98,7 @@ struct TrafficInspector: View {
     }
 
     private func openMonitor() {
-        hub.workspace.historyPage = nil
-        hub.parent?.selectedDeviceID = hub.selectedDeviceID
-        UserDefaults.standard.set(FeatureGroup.networking.rawValue, forKey: "selectedFeatureGroup")
-        SimDeckWindows.showMain(using: openWindow)
+        SimDeckWindows.showNetwork(monitor: false, hub: hub, using: openWindow)
     }
 
     private var metrics: some View {

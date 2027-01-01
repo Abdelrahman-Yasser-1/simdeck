@@ -136,7 +136,7 @@ import Testing
 
     @Test func everyFeatureSectionIsReachableInExactlyOneGroup() {
         let grouped = FeatureGroup.allCases.flatMap(\.sections)
-        #expect(grouped.count == 26)
+        #expect(grouped.count == 27)
         #expect(Set(grouped).count == grouped.count)
         #expect(Set(grouped) == Set(FeatureSectionID.allCases))
         #expect(FeatureGroup.allCases.allSatisfy { !$0.sections.isEmpty })

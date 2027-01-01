@@ -52,6 +52,7 @@ enum ScreenshotRendering {
                 for group in FeatureGroup.allCases {
                     defaults.set(group.rawValue, forKey: "selectedFeatureGroup")
                     let name = slug(for: group)
+                    if group == .networking { try seedMonitor(hub, device: device) }
                     // A sample result on the Captures panel, so the status toast shows up too.
                     hub.previewStatus(group == .captures
                         ? .success("Saved \(device.name) screenshot and copied it")
@@ -72,6 +73,23 @@ enum ScreenshotRendering {
         }
         written += try renderWindows(to: folder)
         return written
+    }
+
+    private static func seedMonitor(_ hub: DeviceHub, device: Device) throws {
+        let data = Data("""
+            {"version":1,"platform":"\(device.platform.rawValue)","deviceID":"\(device.id)","appID":"com.example.shop",
+             "events":[
+                {"method":"GET","url":"https://images.example.test","status":200,"durationMs":86},
+                {"method":"GET","url":"https://shop.example.test","status":200,"durationMs":124},
+                {"method":"POST","url":"https://shop.example.test","status":201,"durationMs":93,"bytes":2048},
+                {"method":"GET","url":"https://images.example.test","status":200,"durationMs":42,"bytes":51843},
+                {"method":"GET","url":"https://shop.example.test","status":503,"durationMs":180,"bytes":320,
+                 "timestamp":"2026-12-31T15:21:28Z"}
+             ]}
+            """.utf8)
+        let session = try NetworkSession.decode(data)
+        let monitor = hub.traffic.monitor(session.target)
+        monitor.finish(.success(session), token: monitor.beginImport(), current: session.target)
     }
 
     /// The main window (iOS picked in light and dark, Android at the smallest size, and with
@@ -97,6 +115,7 @@ enum ScreenshotRendering {
         written.append(try render(PanelView().environment(workspace), appearance: .aqua,
             to: folder.appendingPathComponent("menu-quick-actions.png")))
         let traffic = workspace.traffic.session(sampleDevices[0].id)
+        traffic.showMonitor = false
         for _ in 0..<5 { traffic.simulate() }
         for group in [FeatureGroup.captures, .networking] {
             defaults.set(group.rawValue, forKey: "selectedFeatureGroup")
@@ -104,6 +123,11 @@ enum ScreenshotRendering {
                 size: NSSize(width: 1160, height: 760), appearance: .aqua,
                 to: folder.appendingPathComponent("workspace-\(slug(for: group)).png")))
         }
+        traffic.showMonitor = true
+        try seedMonitor(workspace, device: sampleDevices[0])
+        written.append(try renderWindow(MainWindowView().environment(workspace),
+            size: NSSize(width: 1160, height: 760), appearance: .aqua,
+            to: folder.appendingPathComponent("workspace-network-monitor.png")))
         written.append(try renderWindow(SettingsView().environment(workspace),
             size: NSSize(width: 710, height: 540), appearance: .aqua,
             to: folder.appendingPathComponent("settings.png")))
