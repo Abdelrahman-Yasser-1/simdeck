@@ -10,42 +10,31 @@ struct PanelDocking: ViewModifier {
     let device: Device
     let ambiguous: Bool
     let soleDevice: Bool
-    @AppStorage private var placement: PanelPlacement
+    let keepOnTop: Bool
+    @Binding var placement: PanelPlacement
+    @Binding var status: String
     @State private var window = PanelWindowReference()
-    @State private var status = ""
 
-    init(device: Device, ambiguous: Bool, soleDevice: Bool) {
+    init(device: Device,
+         ambiguous: Bool,
+         soleDevice: Bool,
+         keepOnTop: Bool,
+         placement: Binding<PanelPlacement>,
+         status: Binding<String>) {
+        self.keepOnTop = keepOnTop
         self.device = device
         self.ambiguous = ambiguous
         self.soleDevice = soleDevice
-        _placement = AppStorage(wrappedValue: .automatic, "deviceWindow.placement.\(device.id)")
+        _placement = placement
+        _status = status
     }
 
     func body(content: Content) -> some View {
         content
             .background(PanelWindowReader(reference: window))
-            .toolbar {
-                ToolbarItem(placement: .primaryAction) {
-                    Menu {
-                        Picker("Position", selection: $placement) {
-                            ForEach(PanelPlacement.allCases, id: \.self) { option in
-                                Text(option.rawValue).tag(option)
-                            }
-                        }
-                        if !status.isEmpty {
-                            Divider()
-                            Text(status)
-                            if !ambiguous && !CGPreflightScreenCaptureAccess() {
-                                Button("Request Screen Recording Access…") {
-                                    CGRequestScreenCaptureAccess()
-                                }
-                            }
-                        }
-                    } label: {
-                        Label("Panel Position", systemImage: "rectangle.split.2x1")
-                    }
-                    .help(status.isEmpty ? "Panel Position" : status)
-                }
+            .task(id: OrderKey(device: device, ambiguous: ambiguous, soleDevice: soleDevice, pinned: keepOnTop, placement: placement)) {
+                guard !keepOnTop, !ambiguous else { return }
+                await followWindowOrder()
             }
             .task(id: TrackingKey(device: device, ambiguous: ambiguous, soleDevice: soleDevice, placement: placement)) {
                 status = ""
@@ -56,6 +45,46 @@ struct PanelDocking: ViewModifier {
                 }
                 await trackWindow()
             }
+    }
+
+    private struct OrderKey: Equatable {
+        let device: Device
+        let ambiguous: Bool
+        let soleDevice: Bool
+        let pinned: Bool
+        let placement: PanelPlacement
+    }
+
+    // A window display link can pause when completely covered. Keep order
+    // independent of display ticks so bringing the device forward recovers it.
+    @MainActor private func followWindowOrder() async {
+        while !Task.isCancelled {
+            if let panel = window.value, panel.level == .normal,
+               !panel.isKeyWindow, !panel.isMiniaturized, panel.isVisible, panel.isOnActiveSpace,
+               !panel.styleMask.contains(.fullScreen), panel.attachedSheet == nil,
+               let number = UInt32(exactly: panel.windowNumber),
+               let primary = NSScreen.screens.first,
+               let snapshot = PanelFrameSource.snapshot(for: device, soleDevice: soleDevice, primary: primary),
+               let target = snapshot.target,
+               let anchor = PanelOrder.anchor(panel: number, device: target.windowID, stack: snapshot.stack),
+               let display = screen(for: target.frame) {
+                // The display link may be paused while covered. Apply the matched
+                // frame before ordering, in the same main-thread turn.
+                let steps = PanelOrder.steps(anchor: anchor, placement: placement, target: target.frame,
+                                             size: panel.frame.size, screen: display.visibleFrame,
+                                             layout: &window.layout)
+                for step in steps {
+                    switch step {
+                    case .move(let origin):
+                        if panel.frame.origin != origin { panel.setFrameOrigin(origin) }
+                    case .order(let id):
+                        panel.order(.below, relativeTo: Int(id))
+                    }
+                }
+            }
+            do { try await Task.sleep(for: .milliseconds(180)) }
+            catch { return }
+        }
     }
 
     private struct TrackingKey: Equatable {
@@ -83,7 +112,6 @@ struct PanelDocking: ViewModifier {
         }
 
         var motion = PanelMotionGate()
-        var layout = PanelLayout()
         var cadence = PanelCadence()
         var source = PanelFrameSource()
         for await time in ticks.frames {
@@ -102,9 +130,7 @@ struct PanelDocking: ViewModifier {
             let frame = source.frame(for: device, soleDevice: soleDevice, at: time)
             cadence.record(frame, at: time)
             guard let target = frame,
-                  let screen = NSScreen.screens.max(by: {
-                      area($0.frame.intersection(target)) < area($1.frame.intersection(target))
-                  }), screen.frame.intersects(target) else {
+                  let screen = screen(for: target) else {
                 motion.suspend()
                 if status.isEmpty {
                     status = "No unique device window visible. Move the panel manually or check Screen Recording access."
@@ -113,11 +139,17 @@ struct PanelDocking: ViewModifier {
             }
             if !status.isEmpty { status = "" }
             guard motion.accept(target, at: time, dragging: dragging) else { continue }
-            let origin = layout.origin(for: placement, target: target, panel: panel.frame.size,
+            let origin = window.layout.origin(for: placement, target: target, panel: panel.frame.size,
                                        screen: screen.visibleFrame)
             if panel.frame.origin != origin {
                 panel.setFrameOrigin(origin)
             }
+        }
+    }
+
+    @MainActor private func screen(for target: CGRect) -> NSScreen? {
+        NSScreen.screens.filter { $0.frame.intersects(target) }.max {
+            area($0.frame.intersection(target)) < area($1.frame.intersection(target))
         }
     }
 
@@ -156,7 +188,14 @@ private final class PanelTicks: NSObject {
            let frame = Self.rect(entry, primary: primary) {
             return frame
         }
-        tracked = nil
+        let target = Self.snapshot(for: device, soleDevice: soleDevice, primary: primary)?.target
+        tracked = target?.windowID
+        refreshAt = time + 0.5
+        return target?.frame
+    }
+
+    static func snapshot(for device: Device, soleDevice: Bool, primary: NSScreen)
+        -> (target: PanelTarget?, stack: [CGWindowID])? {
         guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements],
                                                     kCGNullWindowID) as? [[String: Any]] else { return nil }
         // Use the bundle ID as well so localized Device Hub names work.
@@ -172,10 +211,8 @@ private final class PanelTicks: NSObject {
             return PanelTarget(owner: owner, title: title, frame: frame,
                                windowID: entry[kCGWindowNumber as String] as? UInt32)
         }
-        let target = PanelTarget.match(device, in: candidates, soleDevice: soleDevice)
-        tracked = target?.windowID
-        refreshAt = time + 0.5
-        return target?.frame
+        return (PanelTarget.match(device, in: candidates, soleDevice: soleDevice),
+                candidates.compactMap(\.windowID))
     }
 
     private static func rect(_ entry: [String: Any], primary: NSScreen) -> CGRect? {
@@ -187,7 +224,32 @@ private final class PanelTicks: NSObject {
     }
 }
 
+/// Quartz returns front-to-back order. Zero is a special AppKit ordering
+/// command and must never be used as a relative device window number.
+enum PanelOrder {
+    enum Step: Equatable {
+        case move(CGPoint)
+        case order(UInt32)
+    }
+
+    static func steps(anchor: UInt32, placement: PanelPlacement, target: CGRect,
+                      size: CGSize, screen: CGRect, layout: inout PanelLayout) -> [Step] {
+        guard placement != .free else { return [.order(anchor)] }
+        let position = layout.origin(for: placement, target: target, panel: size, screen: screen)
+        return [.move(position), .order(anchor)]
+    }
+
+    static func anchor(panel: UInt32, device: UInt32?, stack: [UInt32]) -> UInt32? {
+        guard let device, device != 0, device != panel,
+              let targetIndex = stack.firstIndex(of: device),
+              let panelIndex = stack.firstIndex(of: panel),
+              panelIndex != targetIndex + 1 else { return nil }
+        return device
+    }
+}
+
 private final class PanelWindowReference {
+    var layout = PanelLayout()
     weak var value: NSWindow?
 }
 

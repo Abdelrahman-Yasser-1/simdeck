@@ -1,23 +1,71 @@
 #if os(macOS)
+import AppKit
 import SwiftUI
 
 /// The panel's feature groups. A tab bar picks one so the panel stays short.
-enum FeatureGroup: String, CaseIterable, Identifiable {
-    case capture = "Capture"
-    case app = "App"
-    case device = "Device"
-    case design = "Design"
-    case hardware = "Hardware"
+///
+/// Stored values from older builds (`Capture`, `App`, `Device`, `Design`, `Hardware`)
+/// are migrated in `init?(rawValue:)` so saved picks keep working.
+enum FeatureGroup: RawRepresentable, CaseIterable, Identifiable, Hashable {
+    case captures
+    case design
+    case app
+    case accessibility
+    case networking
+    case device
 
     var id: String { rawValue }
+    var needsApp: Bool { self == .app }
+
+    var shortTitle: String {
+        switch self {
+        case .captures: return "Capture"
+        case .design: return "Design"
+        case .app: return "Apps"
+        case .accessibility: return "Access"
+        case .networking: return "Network"
+        case .device: return "Device"
+        }
+    }
+
+    var rawValue: String {
+        switch self {
+        case .captures: return "Captures"
+        case .design: return "Design comparison"
+        case .app: return "App actions"
+        case .accessibility: return "Accessibility"
+        case .networking: return "Networking"
+        case .device: return "Device and hardware tools"
+        }
+    }
+
+    init?(rawValue: String) {
+        switch rawValue {
+        case "Captures", "Capture":
+            self = .captures
+        case "Design comparison", "Design":
+            self = .design
+        case "App actions", "App":
+            self = .app
+        case "Accessibility":
+            self = .accessibility
+        case "Networking", "Network":
+            self = .networking
+        case "Device and hardware tools", "Device", "Hardware":
+            self = .device
+        default:
+            return nil
+        }
+    }
 
     var systemImage: String {
         switch self {
-        case .capture: return "camera"
+        case .captures: return "camera"
+        case .design: return "square.on.square.dashed"
         case .app: return "app.badge"
-        case .device: return "iphone"
-        case .design: return "ruler"
-        case .hardware: return "hand.tap"
+        case .accessibility: return "accessibility"
+        case .networking: return "antenna.radiowaves.left.and.right"
+        case .device: return "wrench.and.screwdriver"
         }
     }
 }
@@ -37,8 +85,8 @@ extension EnvironmentValues {
 }
 
 /// The picked group: the window's own when it passes one, otherwise the saved one.
-private struct FeatureGroupPick: DynamicProperty {
-    @AppStorage("selectedFeatureGroup") private var stored: FeatureGroup = .capture
+struct FeatureGroupPick: DynamicProperty {
+    @AppStorage("selectedFeatureGroup") private var stored: FeatureGroup = .captures
     @Environment(\.featureGroupSelection) private var windowPick
 
     var value: FeatureGroup {
@@ -57,7 +105,7 @@ private struct FeatureGroupPick: DynamicProperty {
 /// the panel puts the tab bar above a scroll view of `FeatureCards`.
 struct FeatureSections: View {
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 10) {
             FeatureTabBar()
             FeatureCards()
         }
@@ -67,15 +115,19 @@ struct FeatureSections: View {
 /// Every card of the picked group. Each section lives in its own file under `Sections/`.
 /// One column in the 380 pt panel; two or three side by side in a wide window.
 struct FeatureCards: View {
+    var spacing: CGFloat = 10
     private var pick = FeatureGroupPick()
 
     var body: some View {
-        CardColumnsLayout {
+        CardColumnsLayout(spacing: spacing) {
             switch pick.value {
-            case .capture:
+            case .captures:
                 ScreenshotSection()
                 FramedScreenshotSection()
                 RecordingSection()
+            case .design:
+                DesignOverlaySection()
+                GridRulerSection()
             case .app:
                 InstallSection()
                 DeepLinksSection()
@@ -84,22 +136,20 @@ struct FeatureCards: View {
                 AppDataSection()
                 AppInfoSection()
                 LocaleSection()
+                ShortcutsSection()
+            case .accessibility:
+                AccessibilitySection()
+            case .networking:
+                NetworkSection()
             case .device:
                 LocationSection()
                 LocationRoutesSection()
                 AppearanceSection()
-                AccessibilitySection()
                 StatusBarSection()
-                NetworkSection()
                 BatterySection()
                 SMSSection()
                 PhoneCallSection()
                 SnapshotsSection()
-            case .design:
-                DesignOverlaySection()
-                GridRulerSection()
-                ShortcutsSection()
-            case .hardware:
                 // Physical things done to the device: shake, buttons, fingerprint and Face ID.
                 ShakeSection()
                 HardwareButtonsSection()
@@ -109,91 +159,159 @@ struct FeatureCards: View {
     }
 }
 
-/// A capsule tab bar with a symbol over a label per group, so five or more groups fit
-/// the 380 pt panel. On macOS 26 the selection is a glass lens that morphs from tab to tab.
+/// A floating capsule of icon-only tabs, one per feature group, with a More menu for
+/// window controls. Selected icons turn accent blue with a short underline; hover shows
+/// a quiet fill. Every icon has a tooltip and accessibility label.
 struct FeatureTabBar: View {
     private var pick = FeatureGroupPick()
-    @Namespace private var selectionSpace
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var hovered: FeatureGroup?
+    @State private var moreHovered = false
+    private let customMoreMenu: AnyView?
+
+    init() {
+        customMoreMenu = nil
+    }
+
+    init<MenuContent: View>(@ViewBuilder moreMenu: () -> MenuContent) {
+        customMoreMenu = AnyView(moreMenu())
+    }
 
     private var group: FeatureGroup { pick.value }
-
-    /// The height of each tab and of the highlight behind it.
-    private let tabHeight: CGFloat = 36
+    private let tabHeight: CGFloat = 44
 
     var body: some View {
-        ZStack {
-            selectionLayer
-            HStack(spacing: 4) {
-                ForEach(FeatureGroup.allCases) { item in
-                    tab(item)
-                }
+        HStack(spacing: 2) {
+            ForEach(FeatureGroup.allCases) { item in
+                tab(item)
             }
+            Divider()
+                .frame(height: 18)
+                .opacity(0.35)
+                .padding(.horizontal, 2)
+                .accessibilityHidden(true)
+            moreMenu
         }
         .padding(4)
-        .simDeckGlass(in: Capsule())
+        .simDeckGlass(in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: hovered)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Feature groups")
     }
 
     private func tab(_ item: FeatureGroup) -> some View {
         let isSelected = group == item
+        let isHovered = hovered == item
         return Button {
-            withAnimation(.smooth(duration: 0.3)) { pick.value = item }
+            select(item)
         } label: {
-            VStack(spacing: 2) {
+            VStack(spacing: 3) {
                 Image(systemName: item.systemImage)
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(isSelected ? Color.accentColor : Color.secondary)
-                    .frame(height: 14)
-                Text(item.rawValue)
-                    .font(.system(size: 10.5, weight: isSelected ? .semibold : .medium))
-                    .foregroundStyle(isSelected ? Color.primary : Color.secondary)
+                    .font(.system(size: 15, weight: .medium))
+                    .symbolRenderingMode(.monochrome)
+                    .frame(height: 18)
+                Text(item.shortTitle)
+                    .font(.system(size: customMoreMenu == nil ? 11 : 10, weight: .medium))
                     .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+                    .minimumScaleFactor(0.78)
             }
-            .padding(.horizontal, 2)
-            .frame(maxWidth: .infinity)
-            .frame(height: tabHeight)
-            .contentShape(Capsule())
+                .foregroundStyle(isSelected ? Color.accentColor : Color.primary.opacity(0.80))
+                .frame(maxWidth: .infinity)
+                .frame(height: tabHeight)
+                .background {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(background(for: item, selected: isSelected, hovered: isHovered))
+                }
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .onHover { inside in
+            if inside {
+                hovered = item
+            } else if hovered == item {
+                hovered = nil
+            }
+        }
         .accessibilityLabel(item.rawValue)
         .accessibilityAddTraits(isSelected ? [.isSelected] : [])
-        .help("Show the \(item.rawValue) tools")
+        .help(item.rawValue)
     }
 
-    /// The highlight behind the picked tab.
-    @ViewBuilder
-    private var selectionLayer: some View {
-        if SimDeckGlass.isAvailable {
-            SimDeckGlassGroup {
-                HStack(spacing: 4) {
-                    ForEach(FeatureGroup.allCases) { item in
-                        ZStack {
-                            if group == item {
-                                GlassSelectionLens(namespace: selectionSpace)
-                            }
-                        }
-                        .frame(maxWidth: .infinity)
-                        .frame(height: tabHeight)
-                    }
-                }
-            }
+    private func background(for item: FeatureGroup, selected: Bool, hovered: Bool) -> Color {
+        if selected { return Color.accentColor.opacity(0.10) }
+        if hovered { return Color.primary.opacity(0.07) }
+        return Color.clear
+    }
+
+    private func select(_ item: FeatureGroup) {
+        guard pick.value != item else { return }
+        if reduceMotion {
+            pick.value = item
         } else {
-            HStack(spacing: 4) {
+            withAnimation(.smooth(duration: 0.24)) { pick.value = item }
+        }
+    }
+
+    private var moreMenu: some View {
+        Menu {
+            Menu("Show Tools") {
                 ForEach(FeatureGroup.allCases) { item in
-                    ZStack {
-                        if group == item {
-                            Capsule()
-                                .fill(Color.accentColor.opacity(0.16))
-                                .overlay { Capsule().strokeBorder(Color.accentColor.opacity(0.25), lineWidth: 0.5) }
-                                .matchedGeometryEffect(id: "selection", in: selectionSpace)
-                        }
+                    Button { select(item) } label: {
+                        Label(item.rawValue, systemImage: group == item ? "checkmark" : item.systemImage)
                     }
-                    .frame(maxWidth: .infinity)
-                    .frame(height: tabHeight)
                 }
             }
+            Divider()
+            if let customMoreMenu {
+                customMoreMenu
+            } else {
+                DefaultFeatureMoreMenu()
+            }
+        } label: {
+            Image(systemName: "ellipsis")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(.secondary)
+                .frame(width: 32, height: tabHeight)
+                .background {
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(moreHovered ? Color.primary.opacity(0.07) : Color.clear)
+                }
+                .contentShape(Rectangle())
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .onHover { moreHovered = $0 }
+        .help("More window controls")
+        .accessibilityLabel("More")
+    }
+}
+
+/// Menu bar panel and main window fallback for the tab bar's More menu.
+private struct DefaultFeatureMoreMenu: View {
+    @Environment(DeviceHub.self) private var hub
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        Button {
+            SimDeckWindows.showMain(using: openWindow)
+        } label: {
+            Label("Open SimDeck Window", systemImage: "macwindow")
+        }
+        Button {
+            Task { await hub.refresh() }
+        } label: {
+            Label("Refresh Devices", systemImage: "arrow.clockwise")
+        }
+        Divider()
+        SettingsLink {
+            Label("Settings…", systemImage: "gearshape")
+        }
+        Divider()
+        Button {
+            NSApplication.shared.terminate(nil)
+        } label: {
+            Label("Quit SimDeck", systemImage: "power")
         }
     }
 }
@@ -256,27 +374,6 @@ struct CardColumnsLayout: Layout {
             bottoms[column] = y + size.height
         }
         return (frames, max(0, bottoms.max() ?? 0), columnWidth)
-    }
-}
-
-/// The glass lens under the picked tab. It shares one glass ID, so it morphs between tabs.
-private struct GlassSelectionLens: View {
-    let namespace: Namespace.ID
-
-    var body: some View {
-        #if compiler(>=6.2)
-        if #available(macOS 26.0, *) {
-            // A light fill on top of the glass keeps the pick visible in dark mode too.
-            Capsule()
-                .fill(Color.primary.opacity(0.06))
-                .glassEffect(.regular.tint(Color.accentColor.opacity(0.25)).interactive(), in: Capsule())
-                .glassEffectID("selection", in: namespace)
-        } else {
-            Capsule().fill(Color.accentColor.opacity(0.16))
-        }
-        #else
-        Capsule().fill(Color.accentColor.opacity(0.16))
-        #endif
     }
 }
 #endif

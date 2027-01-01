@@ -4,20 +4,27 @@ import SimDeckCore
 import SwiftUI
 
 /// A device's own window: that device's tools only, compact and tall, kept above other
-/// windows (such as the Simulator) unless "Keep on top" is turned off. One window per
+/// windows (such as the Simulator) unless "Keep on Top" is turned off. One window per
 /// device; several can be open side by side. Its actions always go to its own device,
 /// and it shows its own results, because it works through a hub pinned to that device.
 struct DeviceWindowView: View {
     /// The device ID this window was opened for.
     let deviceID: String?
     @Environment(DeviceHub.self) private var hub
-    @SceneStorage("deviceWindow.featureGroup") private var featureGroup: FeatureGroup = .capture
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.simDeckForceOpaque) private var forceOpaque
+    @SceneStorage("deviceWindow.featureGroup") private var featureGroup: FeatureGroup = .captures
     @SceneStorage("deviceWindow.keepOnTop") private var keepOnTop = true
+    @SceneStorage("deviceWindow.isCollapsed") private var isCollapsed = false
     /// The device's name and OS, kept so the title still says which device it was after it stops.
     @SceneStorage("deviceWindow.title") private var lastTitle = ""
+    @AppStorage private var placement: PanelPlacement
+    @State private var dockingStatus = ""
 
     init(deviceID: String?) {
         self.deviceID = deviceID
+        _placement = AppStorage(wrappedValue: .automatic, "deviceWindow.placement.\(deviceID ?? "none")")
     }
 
     private var runningDevice: Device? {
@@ -25,23 +32,30 @@ struct DeviceWindowView: View {
         return hub.devices.first { $0.id == deviceID }
     }
 
+    /// A collapsed saved state only applies while the device is running; when it stops,
+    /// the window returns to its normal size so the not-running message has room.
+    private var collapsed: Bool {
+        isCollapsed && runningDevice != nil
+    }
+
     var body: some View {
         content
             .environment(\.featureGroupSelection, $featureGroup)
-            .frame(minWidth: 380, idealWidth: 420, minHeight: 480, idealHeight: 780)
+            .frame(
+                minWidth: collapsed ? DevicePanelMetrics.collapsedContentSize.width
+                    : DevicePanelMetrics.expandedMinimum.width,
+                idealWidth: collapsed ? DevicePanelMetrics.collapsedContentSize.width
+                    : DevicePanelMetrics.defaultExpandedContentSize.width,
+                minHeight: collapsed ? DevicePanelMetrics.collapsedContentSize.height
+                    : DevicePanelMetrics.expandedMinimum.height,
+                idealHeight: collapsed ? DevicePanelMetrics.collapsedContentSize.height
+                    : DevicePanelMetrics.defaultExpandedContentSize.height)
             .background(WindowLevelSetter(floating: keepOnTop))
+            .background(DevicePanelWindowConfigurator(
+                collapsed: collapsed,
+                reduceTransparency: reduceTransparency || forceOpaque,
+                reduceMotion: reduceMotion))
             .navigationTitle(title)
-            .toolbar {
-                ToolbarItem(placement: .primaryAction) {
-                    Toggle(isOn: $keepOnTop) {
-                        Label("Keep on Top", systemImage: keepOnTop ? "pin.fill" : "pin")
-                    }
-                    .toggleStyle(.button)
-                    .help(keepOnTop
-                        ? "Kept above other windows. Click to let other windows cover it."
-                        : "Keep this window above other windows, such as the Simulator")
-                }
-            }
             .onChange(of: runningDevice, initial: true) { _, device in
                 if let device {
                     lastTitle = Self.title(for: device)
@@ -53,7 +67,13 @@ struct DeviceWindowView: View {
     @ViewBuilder
     private var content: some View {
         if let deviceID {
-            DeviceWindowContent(lastTitle: lastTitle)
+            DeviceWindowContent(
+                lastTitle: lastTitle,
+                keepOnTop: $keepOnTop,
+                isCollapsed: $isCollapsed,
+                collapsed: collapsed,
+                placement: $placement,
+                dockingStatus: $dockingStatus)
                 .environment(DeviceHub.pinned(to: deviceID, parent: hub))
         } else {
             ContentUnavailableView {
@@ -78,11 +98,27 @@ struct DeviceWindowView: View {
 /// note when the device isn't running (any more).
 private struct DeviceWindowContent: View {
     let lastTitle: String
+    @Binding var keepOnTop: Bool
+    @Binding var isCollapsed: Bool
+    let collapsed: Bool
+    @Binding var placement: PanelPlacement
+    @Binding var dockingStatus: String
     @Environment(DeviceHub.self) private var hub
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openWindow) private var openWindow
 
-    init(lastTitle: String) {
+    init(lastTitle: String,
+         keepOnTop: Binding<Bool>,
+         isCollapsed: Binding<Bool>,
+         collapsed: Bool,
+         placement: Binding<PanelPlacement>,
+         dockingStatus: Binding<String>) {
         self.lastTitle = lastTitle
+        _keepOnTop = keepOnTop
+        _isCollapsed = isCollapsed
+        self.collapsed = collapsed
+        _placement = placement
+        _dockingStatus = dockingStatus
     }
 
     var body: some View {
@@ -91,8 +127,29 @@ private struct DeviceWindowContent: View {
             let ambiguous = device.platform == .ios && peers.contains {
                 $0.id != device.id && $0.name == device.name
             }
-            DevicePanelBody(device: device, layout: .compact)
-                .modifier(PanelDocking(device: device, ambiguous: ambiguous, soleDevice: peers.count == 1))
+            let actions = DevicePanelWindowActions(
+                placement: $placement,
+                isCollapsed: $isCollapsed,
+                keepOnTop: $keepOnTop,
+                dockingStatus: dockingStatus,
+                ambiguous: ambiguous,
+                requestScreenRecording: { _ = CGRequestScreenCaptureAccess() },
+                openMainWindow: { SimDeckWindows.showMain(using: openWindow) },
+                closeWindow: { dismiss() })
+            Group {
+                if collapsed {
+                    CollapsedDevicePanel(device: device, actions: actions)
+                } else {
+                    DevicePanelBody(device: device, layout: .compact, windowActions: actions)
+                }
+            }
+            .modifier(PanelDocking(
+                device: device,
+                ambiguous: ambiguous,
+                soleDevice: peers.count == 1,
+                keepOnTop: keepOnTop,
+                placement: $placement,
+                status: $dockingStatus))
         } else if !hub.hasScanned {
             ProgressView("Looking for the device…")
                 .frame(maxWidth: .infinity, maxHeight: .infinity)

@@ -236,44 +236,73 @@ struct DevicePanelBody: View {
     enum Style {
         /// The main window's detail: a header with the device, roomier padding.
         case wide
-        /// A device's own window: no header (the title bar names the device).
+        /// A device's own window: floating identity header, navigation capsule and one
+        /// content card holding the plain sections.
         case compact
     }
 
     let device: Device
     let layout: Style
+    let windowActions: DevicePanelWindowActions?
     @Environment(DeviceHub.self) private var hub
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.simDeckForceOpaque) private var forceOpaque
 
-    init(device: Device, layout: Style) {
+    init(device: Device, layout: Style, windowActions: DevicePanelWindowActions? = nil) {
         self.device = device
         self.layout = layout
+        self.windowActions = windowActions
     }
 
-    private var padding: CGFloat { layout == .wide ? 20 : 12 }
+    private var pick = FeatureGroupPick()
+    private var padding: CGFloat { layout == .wide ? 20 : 8 }
 
     var body: some View {
+        Group {
+            if layout == .wide {
+                wide
+            } else {
+                compact
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background {
+            if layout == .compact && (reduceTransparency || forceOpaque) {
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .fill(Color(nsColor: .windowBackgroundColor))
+                    .ignoresSafeArea()
+            }
+        }
+        .animation(reduceMotion ? nil : .smooth(duration: 0.25), value: hub.status)
+    }
+
+    // MARK: Wide (main window detail)
+
+    private var wide: some View {
         VStack(alignment: .leading, spacing: 0) {
-            VStack(alignment: .leading, spacing: 12) {
-                if layout == .wide {
-                    header
+            HStack(spacing: 14) {
+                header
+                if pick.value.needsApp {
+                    TargetAppFields()
+                        .frame(maxWidth: 420)
                 }
-                TargetAppFields()
-                    .frame(maxWidth: layout == .wide ? 560 : .infinity, alignment: .leading)
-                FeatureTabBar()
-                    .frame(maxWidth: layout == .wide ? 560 : .infinity, alignment: .leading)
             }
             .padding(.horizontal, padding)
-            .padding(.top, layout == .wide ? 16 : 12)
-            .padding(.bottom, 12)
+            .padding(.top, 16)
+            FeatureTabBar()
+                .frame(maxWidth: 760)
+                .padding(.horizontal, padding)
+                .padding(.vertical, 14)
 
             ScrollView {
                 FeatureCards()
                     .padding(.horizontal, padding)
                     .padding(.bottom, padding)
             }
+            .id(pick.value)
             .scrollIndicators(.automatic)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             StatusLine()
                 .frame(maxWidth: 560)
@@ -281,7 +310,6 @@ struct DevicePanelBody: View {
                 .padding(.bottom, 12)
                 .frame(maxWidth: .infinity)
         }
-        .animation(.smooth(duration: 0.25), value: hub.status)
     }
 
     private var header: some View {
@@ -303,6 +331,97 @@ struct DevicePanelBody: View {
             Spacer(minLength: 0)
         }
         .accessibilityElement(children: .combine)
+    }
+
+    // MARK: Compact (dedicated device panel)
+
+    private var compact: some View {
+        VStack(spacing: 0) {
+            compactIdentityHeader
+            tabBar
+                .padding(.horizontal, 10)
+                .padding(.bottom, 12)
+            contentCard
+        }
+        .background(Color(nsColor: .windowBackgroundColor))
+        .ignoresSafeArea(.container, edges: .top)
+    }
+
+    private var compactIdentityHeader: some View {
+        HStack(spacing: 8) {
+            SimDeckIconTile(systemImage: DevicePicker.symbol(for: device),
+                            color: DevicePicker.color(for: device), size: 28)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(device.name)
+                    .font(.headline)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                Text(device.osVersion)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            .accessibilityElement(children: .combine)
+            Spacer(minLength: 0)
+            if let actions = windowActions {
+                let pinned = actions.keepOnTop.wrappedValue
+                SimDeckCircleButton(systemImage: pinned ? "pin.fill" : "pin",
+                                    help: pinned ? "Unpin and follow device" : "Keep on top") {
+                    actions.keepOnTop.wrappedValue.toggle()
+                }
+                .foregroundStyle(pinned ? Color.accentColor : Color.primary)
+                .accessibilityValue(pinned ? "Pinned" : "Following device")
+                SimDeckCircleButton(systemImage: "arrow.down.right.and.arrow.up.left",
+                                    help: "Collapse panel") {
+                    actions.isCollapsed.wrappedValue = true
+                }
+            }
+        }
+        .padding(.leading, 82)
+        .padding(.trailing, 14)
+        .frame(height: 58)
+    }
+
+    @ViewBuilder
+    private var tabBar: some View {
+        if let windowActions {
+            FeatureTabBar {
+                DevicePanelMoreMenu(actions: windowActions)
+            }
+        } else {
+            FeatureTabBar()
+        }
+    }
+
+    /// One card for all of the picked group's sections: target app selector,
+    /// scrolling plain sections, and the result toast at the bottom.
+    private var contentCard: some View {
+        VStack(spacing: 0) {
+            if pick.value.needsApp {
+                TargetAppFields(presentation: .embedded)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 6)
+                Divider()
+            }
+            ScrollView {
+                FeatureCards(spacing: 18)
+                    .environment(\.sectionCardStyle, .plain)
+                    .padding(16)
+            }
+            .id(pick.value)
+            .scrollIndicators(.automatic)
+            if hub.status != nil {
+                Divider()
+                    .opacity(0.25)
+                    .padding(.horizontal, 10)
+                StatusLine()
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 8)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color(nsColor: .controlBackgroundColor).opacity(0.55))
+        .overlay(alignment: .top) { Divider() }
     }
 }
 #endif

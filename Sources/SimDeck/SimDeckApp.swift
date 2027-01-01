@@ -35,7 +35,8 @@ struct SimDeckApp: App {
             DeviceWindowView(deviceID: deviceID)
                 .environment(hub)
         }
-        .defaultSize(width: 420, height: 780)
+        .windowStyle(.hiddenTitleBar)
+        .defaultSize(width: 380, height: 660)
         .windowResizability(.contentMinSize)
         // No File › New for it: a device window only makes sense for a picked device.
         .commandsRemoved()

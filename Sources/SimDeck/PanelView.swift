@@ -10,6 +10,7 @@ import SwiftUI
 struct PanelView: View {
     @Environment(DeviceHub.self) private var hub
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -33,7 +34,7 @@ struct PanelView: View {
         }
         .padding(12)
         .frame(width: 380)
-        .animation(.smooth(duration: 0.25), value: hub.status)
+        .animation(reduceMotion ? nil : .smooth(duration: 0.25), value: hub.status)
         .onAppear {
             hub.startPolling()
             MainWindowOpener.shared.openWindow = openWindow
@@ -224,46 +225,172 @@ struct DevicePicker: View {
     }
 }
 
-/// The app that deep links, permissions and app data act on.
-struct TargetAppFields: View {
-    @Environment(DeviceHub.self) private var hub
-    @AppStorage(SettingsKey.iosBundleID) private var iosBundleID = ""
-    @AppStorage(SettingsKey.androidPackage) private var androidPackage = ""
+/// The identifier that applies to the picked device, so the target app chip shows what
+/// actions will use. Kept separate from the view so the selection rule is testable.
+struct TargetAppSummary: Equatable {
+    /// "iOS bundle ID", "Android package" or "Target app" when nothing is set.
+    let label: String
+    /// The trimmed identifier, or nil when nothing relevant is set.
+    let identifier: String?
+    /// The field that applies to the picked device, when one is picked.
+    let relevantPlatform: DevicePlatform?
 
-    var body: some View {
-        DisclosureGroup {
-            VStack(alignment: .leading, spacing: 6) {
-                TextField("iOS bundle ID, such as com.example.app", text: $iosBundleID)
-                TextField("Android package, such as com.example.app", text: $androidPackage)
-            }
-            .textFieldStyle(.roundedBorder)
-            .padding(.top, 6)
-        } label: {
-            HStack(spacing: 6) {
-                Image(systemName: "shippingbox")
-                    .foregroundStyle(.secondary)
-                Text("Target app")
-                Spacer(minLength: 6)
-                Text(summary)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
+    var isSet: Bool { identifier != nil }
+    var displayValue: String { identifier ?? "Not set" }
+
+    static func resolve(platform: DevicePlatform?,
+                        iosBundleID: String,
+                        androidPackage: String) -> TargetAppSummary {
+        let ios = iosBundleID.trimmingCharacters(in: .whitespacesAndNewlines)
+        let android = androidPackage.trimmingCharacters(in: .whitespacesAndNewlines)
+        let label: String
+        let value: String
+        switch platform {
+        case .ios:
+            label = "iOS bundle ID"
+            value = ios
+        case .android:
+            label = "Android package"
+            value = android
+        case nil:
+            if !ios.isEmpty {
+                label = "iOS bundle ID"
+                value = ios
+            } else if !android.isEmpty {
+                label = "Android package"
+                value = android
+            } else {
+                label = "Target app"
+                value = ""
             }
         }
-        .font(.callout)
-        .padding(.horizontal, 4)
+        return TargetAppSummary(
+            label: label,
+            identifier: value.isEmpty ? nil : value,
+            relevantPlatform: platform)
+    }
+}
+
+/// The app that deep links, permissions and app data act on. A compact row shows the
+/// identifier relevant to the picked device; expanding reveals both editable fields.
+struct TargetAppFields: View {
+    enum Presentation {
+        /// A standalone chip, as in the menu bar panel and the main window detail.
+        case chip
+        /// Inside the dedicated device panel's content card: no nested chip surface.
+        case embedded
     }
 
-    /// The identifier that applies to the picked device, so the row shows what actions will use.
-    private var summary: String {
-        let value: String
-        switch hub.selectedDevice?.platform {
-        case .android: value = androidPackage
-        case .ios: value = iosBundleID
-        case nil: value = iosBundleID.isEmpty ? androidPackage : iosBundleID
+    var presentation: Presentation = .chip
+    @Environment(DeviceHub.self) private var hub
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @AppStorage(SettingsKey.iosBundleID) private var iosBundleID = ""
+    @AppStorage(SettingsKey.androidPackage) private var androidPackage = ""
+    @State private var isExpanded = false
+    @State private var isHovered = false
+
+    private var platform: DevicePlatform? { hub.selectedDevice?.platform }
+    private var summary: TargetAppSummary {
+        .resolve(platform: platform, iosBundleID: iosBundleID, androidPackage: androidPackage)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            summaryRow
+            if isExpanded {
+                VStack(alignment: .leading, spacing: 8) {
+                    if platform != .android {
+                        field(label: "iOS bundle ID", hint: "com.example.app",
+                              text: $iosBundleID, isRelevant: platform == .ios)
+                    }
+                    if platform != .ios {
+                        field(label: "Android package", hint: "com.example.app",
+                              text: $androidPackage, isRelevant: platform == .android)
+                    }
+                }
+                .padding(.horizontal, 8)
+                .padding(.top, 8)
+                .padding(.bottom, 8)
+                .transition(.opacity.combined(with: .move(edge: .top)))
+            }
         }
-        let trimmed = value.trimmingCharacters(in: .whitespaces)
-        return trimmed.isEmpty ? "Not set" : trimmed
+        .background {
+            if presentation == .chip {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(isHovered ? Color.primary.opacity(0.05) : Color.clear)
+            }
+        }
+        .simDeckChipChrome(presentation == .chip)
+        .animation(reduceMotion ? nil : .smooth(duration: 0.2), value: isExpanded)
+        .onHover { isHovered = $0 }
+    }
+
+    private var summaryRow: some View {
+        Button {
+            isExpanded.toggle()
+        } label: {
+            HStack(spacing: 8) {
+                SimDeckIconTile(systemImage: "shippingbox",
+                                color: summary.isSet ? .indigo : .gray,
+                                size: 22)
+                VStack(alignment: .leading, spacing: 1) {
+                    HStack(spacing: 4) {
+                        Text("Target app")
+                            .font(.system(size: 12.5, weight: .semibold))
+                            .foregroundStyle(.primary)
+                        if summary.label != "Target app" {
+                            Text("· \(summary.label)")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                        }
+                    }
+                    Text(summary.displayValue)
+                        .font(.system(size: 11, weight: summary.isSet ? .medium : .regular,
+                                      design: summary.isSet ? .monospaced : .default))
+                        .foregroundStyle(summary.isSet ? Color.secondary : Color.secondary.opacity(0.75))
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                }
+                Spacer(minLength: 4)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                    .rotationEffect(.degrees(isExpanded ? 90 : 0))
+            }
+            .padding(.horizontal, presentation == .chip ? 8 : 2)
+            .padding(.vertical, 6)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Target app")
+        .accessibilityValue(summary.isSet ? "\(summary.label), \(summary.identifier ?? "")" : "\(summary.label), not set")
+        .accessibilityHint(isExpanded ? "Collapse target app settings" : "Expand target app settings")
+        .help("Bundle ID or Android package used by app actions")
+    }
+
+    private func field(label: String, hint: String, text: Binding<String>, isRelevant: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 5) {
+                Text(label)
+                    .font(.caption.weight(isRelevant ? .semibold : .regular))
+                    .foregroundStyle(isRelevant ? Color.primary : Color.secondary)
+                if isRelevant {
+                    Text("In use")
+                        .font(.caption2.weight(.medium))
+                        .foregroundStyle(Color.accentColor)
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 1)
+                        .background(Capsule().fill(Color.accentColor.opacity(0.12)))
+                }
+            }
+            TextField(hint, text: text)
+                .textFieldStyle(.roundedBorder)
+                .font(.system(size: 12, design: .monospaced))
+                .accessibilityLabel(label)
+                .help("The \(label.lowercased()) of the app on the \(label == "iOS bundle ID" ? "iOS" : "Android") device")
+        }
     }
 }
 
