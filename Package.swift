@@ -18,6 +18,7 @@ let package = Package(
         .executableTarget(
             name: "SimDeck",
             dependencies: ["SimDeckCore"],
+            resources: [.copy("Resources/SimDeckLabels.dex")],
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
         // The command line tool: argument parsing and commands (Foundation only, builds on Linux).
