@@ -11,6 +11,7 @@ struct PanelDocking: ViewModifier {
     let ambiguous: Bool
     let soleDevice: Bool
     let keepOnTop: Bool
+    @AppStorage("deviceWindow.gap") private var gap = 18.0
     @Binding var placement: PanelPlacement
     @Binding var status: String
     @State private var window = PanelWindowReference()
@@ -32,11 +33,11 @@ struct PanelDocking: ViewModifier {
     func body(content: Content) -> some View {
         content
             .background(PanelWindowReader(reference: window))
-            .task(id: OrderKey(device: device, ambiguous: ambiguous, soleDevice: soleDevice, pinned: keepOnTop, placement: placement)) {
+            .task(id: OrderKey(device: device, ambiguous: ambiguous, soleDevice: soleDevice, pinned: keepOnTop, placement: placement, gap: gap)) {
                 guard !keepOnTop, !ambiguous else { return }
                 await followWindowOrder()
             }
-            .task(id: TrackingKey(device: device, ambiguous: ambiguous, soleDevice: soleDevice, placement: placement)) {
+            .task(id: TrackingKey(device: device, ambiguous: ambiguous, soleDevice: soleDevice, placement: placement, gap: gap)) {
                 status = ""
                 guard placement != .free else { return }
                 guard !ambiguous else {
@@ -53,6 +54,7 @@ struct PanelDocking: ViewModifier {
         let soleDevice: Bool
         let pinned: Bool
         let placement: PanelPlacement
+        let gap: Double
     }
 
     // A window display link can pause when completely covered. Keep order
@@ -72,7 +74,7 @@ struct PanelDocking: ViewModifier {
                 // frame before ordering, in the same main-thread turn.
                 let steps = PanelOrder.steps(anchor: anchor, placement: placement, target: target.frame,
                                              size: panel.frame.size, screen: display.visibleFrame,
-                                             layout: &window.layout)
+                                             layout: &window.layout, gap: gap)
                 for step in steps {
                     switch step {
                     case .move(let origin):
@@ -92,6 +94,7 @@ struct PanelDocking: ViewModifier {
         let ambiguous: Bool
         let soleDevice: Bool
         let placement: PanelPlacement
+        let gap: Double
     }
 
     @MainActor private func trackWindow() async {
@@ -140,7 +143,7 @@ struct PanelDocking: ViewModifier {
             if !status.isEmpty { status = "" }
             guard motion.accept(target, at: time, dragging: dragging) else { continue }
             let origin = window.layout.origin(for: placement, target: target, panel: panel.frame.size,
-                                       screen: screen.visibleFrame)
+                                       screen: screen.visibleFrame, gap: gap)
             if panel.frame.origin != origin {
                 panel.setFrameOrigin(origin)
             }
@@ -175,7 +178,7 @@ private final class PanelTicks: NSObject {
     }
 }
 
-@MainActor private struct PanelFrameSource {
+@MainActor struct PanelFrameSource {
     private var tracked: CGWindowID?
     private var refreshAt: TimeInterval = 0
 
@@ -196,6 +199,30 @@ private final class PanelTicks: NSObject {
 
     static func snapshot(for device: Device, soleDevice: Bool, primary: NSScreen)
         -> (target: PanelTarget?, stack: [CGWindowID])? {
+        guard let candidates = windows(primary: primary) else { return nil }
+        return (PanelTarget.match(device, in: candidates, soleDevice: soleDevice),
+                candidates.compactMap(\.windowID))
+    }
+
+    static func focusedDevice(in devices: [Device]) -> Device? {
+        guard let primary = NSScreen.screens.first,
+              let app = NSWorkspace.shared.frontmostApplication,
+              app.processIdentifier != ProcessInfo.processInfo.processIdentifier,
+              let windows = windows(primary: primary, pidFilter: app.processIdentifier),
+              let front = windows.first(where: { $0.frame.width >= 120 && $0.frame.height >= 120 }) else { return nil }
+        return focusedDevice(in: devices, front: front)
+    }
+
+    static func focusedDevice(in devices: [Device], front: PanelTarget) -> Device? {
+        guard let id = front.windowID else { return nil }
+        let matches = devices.filter { device in
+            let sole = devices.filter { $0.platform == device.platform }.count == 1
+            return PanelTarget.match(device, in: [front], soleDevice: sole)?.windowID == id
+        }
+        return matches.count == 1 ? matches.first : nil
+    }
+
+    private static func windows(primary: NSScreen, pidFilter: pid_t? = nil) -> [PanelTarget]? {
         guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements],
                                                     kCGNullWindowID) as? [[String: Any]] else { return nil }
         // Use the bundle ID as well so localized Device Hub names work.
@@ -205,14 +232,14 @@ private final class PanelTicks: NSObject {
         let candidates = list.compactMap { entry -> PanelTarget? in
             guard entry[kCGWindowLayer as String] as? Int == 0,
                   let pid = entry[kCGWindowOwnerPID as String] as? pid_t,
+                  pidFilter == nil || pidFilter == pid,
                   let frame = Self.rect(entry, primary: primary) else { return nil }
             let owner = hubPIDs.contains(pid) ? "Device Hub" : (entry[kCGWindowOwnerName as String] as? String ?? "")
             let title = entry[kCGWindowName as String] as? String ?? ""
             return PanelTarget(owner: owner, title: title, frame: frame,
                                windowID: entry[kCGWindowNumber as String] as? UInt32)
         }
-        return (PanelTarget.match(device, in: candidates, soleDevice: soleDevice),
-                candidates.compactMap(\.windowID))
+        return candidates
     }
 
     private static func rect(_ entry: [String: Any], primary: NSScreen) -> CGRect? {
@@ -233,9 +260,9 @@ enum PanelOrder {
     }
 
     static func steps(anchor: UInt32, placement: PanelPlacement, target: CGRect,
-                      size: CGSize, screen: CGRect, layout: inout PanelLayout) -> [Step] {
+                      size: CGSize, screen: CGRect, layout: inout PanelLayout, gap: CGFloat = 8) -> [Step] {
         guard placement != .free else { return [.order(anchor)] }
-        let position = layout.origin(for: placement, target: target, panel: size, screen: screen)
+        let position = layout.origin(for: placement, target: target, panel: size, screen: screen, gap: gap)
         return [.move(position), .order(anchor)]
     }
 

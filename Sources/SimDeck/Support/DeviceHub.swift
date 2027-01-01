@@ -64,6 +64,13 @@ final class DeviceHub {
             androidPackage: AppSettings.defaults.string(forKey: SettingsKey.androidPackage) ?? "")
     }
 
+    var requestedSection: FeatureSectionID?
+    var historyPage: HistoryPage?
+    var captureFiles: [String: URL] = [:]
+    var workspace: DeviceHub { parent ?? self }
+    private let ownTraffic = TrafficStore()
+    var traffic: TrafficStore { parent?.traffic ?? ownTraffic }
+    private var focusTask: Task<Void, Never>?
     let runner: any CommandRunner = ProcessCommandRunner()
     private var pollTask: Task<Void, Never>?
 
@@ -122,6 +129,18 @@ final class DeviceHub {
     func startPolling() {
         if let parent { return parent.startPolling() }
         guard pollTask == nil, !isPreview else { return }
+        focusTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(450))
+                guard let self, !Task.isCancelled else { return }
+                if !isBusy, devices.count > 1,
+                   AppSettings.defaults.object(forKey: "followActiveDevice") as? Bool ?? true,
+                   let active = PanelFrameSource.focusedDevice(in: devices),
+                   active.id != selectedDeviceID {
+                    selectedDeviceID = active.id
+                }
+            }
+        }
         pollTask = Task { [weak self] in
             while !Task.isCancelled {
                 await self?.refresh()
@@ -131,6 +150,7 @@ final class DeviceHub {
     }
 
     func stopPolling() {
+        focusTask?.cancel()
         pollTask?.cancel()
         pollTask = nil
     }

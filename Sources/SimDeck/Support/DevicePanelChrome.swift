@@ -8,7 +8,7 @@ import SwiftUI
 enum DevicePanelMetrics {
     static let expandedMinimum = CGSize(width: 340, height: 460)
     static let collapsedContentSize = CGSize(width: 280, height: 52)
-    static let defaultExpandedContentSize = CGSize(width: 380, height: 760)
+    static let defaultExpandedContentSize = CGSize(width: 380, height: 660)
 
     /// Restores a saved expanded size but never below the compact minimum.
     static func restoredContentSize(_ size: CGSize) -> CGSize {
@@ -128,21 +128,29 @@ struct CollapsedDevicePanel: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            SimDeckIconTile(
-                systemImage: DevicePicker.symbol(for: device),
-                color: DevicePicker.color(for: device),
-                size: 24)
-            VStack(alignment: .leading, spacing: 0) {
-                Text(device.name)
-                    .font(.system(size: 12.5, weight: .semibold))
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                Text(device.osVersion)
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+            HStack(spacing: 8) {
+                SimDeckIconTile(
+                    systemImage: DevicePicker.symbol(for: device),
+                    color: DevicePicker.color(for: device),
+                    size: 24)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(device.name)
+                        .font(.system(size: 12.5, weight: .semibold))
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                    Text(device.osVersion)
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 0)
             }
-            Spacer(minLength: 6)
+            .contentShape(Rectangle())
+            .background {
+                PanelDragSurface()
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(device.name), \(device.osVersion), running")
             SimDeckCircleButton(
                 systemImage: "arrow.up.left.and.arrow.down.right",
                 help: "Expand SimDeck panel"
@@ -151,8 +159,8 @@ struct CollapsedDevicePanel: View {
             }
             DevicePanelMoreButton(actions: actions)
         }
-        // Collapsed mode hides the traffic lights in the configurator, so the row
-        // can use the whole capsule. Expanded mode keeps them clear of the header.
+        // The chromeless panel has no traffic lights; the full capsule carries
+        // the device row, expand button and More menu.
         .padding(.leading, 12)
         .padding(.trailing, 8)
         .frame(maxWidth: .infinity, minHeight: DevicePanelMetrics.collapsedContentSize.height)
@@ -161,8 +169,31 @@ struct CollapsedDevicePanel: View {
     }
 }
 
+/// A transparent drag area for the chromeless device panel. Placing it behind
+/// non-control regions lets the panel be dragged like a floating palette even
+/// though it has no title bar.
+struct PanelDragSurface: NSViewRepresentable {
+    func makeNSView(context: Context) -> DragView {
+        DragView()
+    }
+
+    func updateNSView(_ view: DragView, context: Context) {}
+
+    final class DragView: NSView {
+        override var acceptsFirstResponder: Bool { false }
+
+        override func acceptsFirstMouse(for event: NSEvent?) -> Bool {
+            true
+        }
+
+        override func mouseDown(with event: NSEvent) {
+            window?.performDrag(with: event)
+        }
+    }
+}
+
 /// Configures the SwiftUI-created device window as a floating panel: transparent,
-/// full-size content under the traffic lights, draggable by its background, and
+/// full-size content under the hidden titlebar, draggable by its background, and
 /// resizable between its expanded and compact states. Respects Reduce
 /// Transparency by making the window opaque, and Reduce Motion by resizing
 /// immediately rather than animating.
@@ -218,7 +249,7 @@ struct DevicePanelWindowConfigurator: NSViewRepresentable {
                 lastCollapsed = collapsed
 
                 if collapsed {
-                    let content = window.contentRect(forFrameRect: window.frame).size
+                    let content = window.frame.size
                     if content.width > 0, content.height > 0 {
                         restoredContentSize = content
                     }
@@ -252,11 +283,10 @@ struct DevicePanelWindowConfigurator: NSViewRepresentable {
                 window.hasShadow = true
             }
 
-            // The compact capsule is a small single-row tab; hiding the traffic
-            // lights in this state keeps it symmetrical and leaves room for the
-            // device row. They come back as soon as the panel is expanded.
+            // The panel is chromeless: no traffic lights or title bar frame.
+            // Close, minimize, pin and placement live in the More menu.
             for button in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
-                window.standardWindowButton(button)?.isHidden = collapsed
+                window.standardWindowButton(button)?.isHidden = true
             }
 
             if reduceTransparency {
@@ -269,11 +299,9 @@ struct DevicePanelWindowConfigurator: NSViewRepresentable {
         }
 
         private func resize(_ window: NSWindow, toContentSize contentSize: CGSize, animate: Bool) {
-            let current = window.frame
-            let targetSize = window.frameRect(
-                forContentRect: NSRect(origin: .zero, size: NSSize(width: contentSize.width,
-                                                                 height: contentSize.height))).size
-            let target = DevicePanelMetrics.anchoringTopLeft(to: current, size: targetSize)
+            // With `.fullSizeContentView` the SwiftUI content fills the whole
+            // window frame, including the hidden titlebar area.
+            let target = DevicePanelMetrics.anchoringTopLeft(to: window.frame, size: contentSize)
             window.setFrame(target, display: true, animate: animate)
         }
     }

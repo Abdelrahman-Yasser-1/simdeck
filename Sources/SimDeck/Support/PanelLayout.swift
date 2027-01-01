@@ -64,8 +64,7 @@ struct PanelLayout {
     private var lastSide: PanelPlacement?
 
     mutating func origin(for placement: PanelPlacement, target: CGRect,
-                         panel: CGSize, screen: CGRect) -> CGPoint {
-        let gap: CGFloat = 8
+                         panel: CGSize, screen: CGRect, gap: CGFloat = 8) -> CGPoint {
         let left = target.minX - screen.minX - gap
         let right = screen.maxX - target.maxX - gap
         let below = target.minY - screen.minY - gap

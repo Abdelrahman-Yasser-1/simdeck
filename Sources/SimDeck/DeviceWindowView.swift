@@ -11,11 +11,13 @@ struct DeviceWindowView: View {
     /// The device ID this window was opened for.
     let deviceID: String?
     @Environment(DeviceHub.self) private var hub
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceMotion) private var systemMotion
+    @AppStorage("appMotion") private var appMotion = false
+    private var reduceMotion: Bool { systemMotion || appMotion }
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.simDeckForceOpaque) private var forceOpaque
     @SceneStorage("deviceWindow.featureGroup") private var featureGroup: FeatureGroup = .captures
-    @SceneStorage("deviceWindow.keepOnTop") private var keepOnTop = true
+    @AppStorage private var keepOnTop: Bool
     @SceneStorage("deviceWindow.isCollapsed") private var isCollapsed = false
     /// The device's name and OS, kept so the title still says which device it was after it stops.
     @SceneStorage("deviceWindow.title") private var lastTitle = ""
@@ -24,6 +26,7 @@ struct DeviceWindowView: View {
 
     init(deviceID: String?) {
         self.deviceID = deviceID
+        _keepOnTop = AppStorage(wrappedValue: false, "deviceWindow.pin.\(deviceID ?? "none")")
         _placement = AppStorage(wrappedValue: .automatic, "deviceWindow.placement.\(deviceID ?? "none")")
     }
 
@@ -143,6 +146,7 @@ private struct DeviceWindowContent: View {
                     DevicePanelBody(device: device, layout: .compact, windowActions: actions)
                 }
             }
+            .ignoresSafeArea(.container, edges: .top)
             .modifier(PanelDocking(
                 device: device,
                 ambiguous: ambiguous,
